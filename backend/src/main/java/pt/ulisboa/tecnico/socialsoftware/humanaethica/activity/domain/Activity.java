@@ -7,6 +7,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.domain.Report;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.domain.Participation;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.theme.domain.Theme;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
 
@@ -48,6 +49,9 @@ public class Activity {
     private LocalDateTime creationDate;
     @OneToMany(mappedBy = "activity")
     private List<Enrollment> enrollments = new ArrayList<>();
+
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "activity", orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Shift> shifts = new ArrayList<>();
 
     @OneToMany(mappedBy = "activity")
     private List<Participation> participations = new ArrayList<>();
@@ -173,6 +177,14 @@ public class Activity {
 
     public void addEnrollment(Enrollment enrollment) {
         this.enrollments.add(enrollment);
+    }
+
+    public List<Shift> getShifts() {
+        return shifts;
+    }
+
+    public void addShift(Shift shift) {
+        this.shifts.add(shift);
     }
 
     public void suspend(Integer userId, String justification) {
