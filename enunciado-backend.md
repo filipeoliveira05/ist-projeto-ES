@@ -42,6 +42,63 @@ pelo que não deve ser efetuada qualquer alteração ao frontend nesta fase.
 Adicionar Turno à Atividade
 Objectivo: Uma atividade está dividida em turnos.
 
+Modelo de Domínio
+
+Entidade: Activity
+Atributos:
+
+- name: String
+- description: String
+- region: String
+- creationDate: LocalDateTime
+- startingDate: LocalDateTime
+- endingDate: LocalDateTime
+- applicationDeadline: LocalDateTime
+- participantsNumberLimit: Integer
+- state: State
+  Relações:
+- Uma Activity tem 0..\* Shifts.
+- Cada Shift pertence exatamente a 1 Activity.
+
+Entidade: Shift
+Atributos:
+
+- startTime: LocalDateTime
+- endTime: LocalDateTime
+- participantsLimit: Integer
+- location: String
+  Relações:
+- Cada Shift pertence exatamente a 1 Activity.
+- Um Shift tem 0..\* Enrollments.
+- Cada Enrollment pertence a 1..\* Shifts.
+- Um Shift tem 0..\* Participations.
+- Cada Participation está associada exatamente a 1 Shift.
+
+Entidade: Enrollment
+Atributos:
+
+- motivation: String
+- enrollmentDateTime: LocalDateTime
+  Relações:
+- Cada Enrollment pertence a 1..\* Shift.
+- Uma Enrollment pode ter 0..1 Participation.
+- Cada Participation está associada exatamente a 1 Enrollment.
+
+Entidade: Participation
+Atributos:
+
+- acceptanceDate: LocalDateTime
+  Relações:
+- Cada Participation pertence exatamente a 1 Shift.
+- Cada Participation pertence exatamente a 1 Enrollment.
+
+Resumo das Cardinalidades
+
+- Activity (1) —— (0..\*) Shift
+- Shift (1.._) —— (0.._) Enrollment
+- Shift (1) —— (0..\*) Participation
+- Enrollment (1) —— (0..1) Participation
+
 O turno (Shift) indica o número limite de participantes. Um Enrollment pode ser efetuado para um ou mais
 turnos da mesma atividade, mas apenas poderá ser selecionado para uma única participação nessa atividade.
 Participation deixa de estar diretamente associado a Volunteer. Os turnos são criados após a criação da atividade.
