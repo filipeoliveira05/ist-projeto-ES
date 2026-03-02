@@ -66,6 +66,12 @@ public enum ErrorMessage {
     REPORT_ACTIVTIY_IS_ALREADY_REPORTED("The activity is already reported"),
     REPORT_AFTER_ACTIVTY_CLOSED("The activity period is already closed"),
     REPORT_NOT_FOUND("Report not found with id %d"),
+
+    // Shift
+    SHIFT_LOCATION_INVALID("Shift location is not valid"),
+    SHIFT_START_TIME_INVALID("Shift start time is not valid"),
+    SHIFT_END_TIME_INVALID("Shift end time is not valid"),
+    SHIFT_PARTICIPANTS_LIMIT_INVALID("Shift participants limit is not valid"),
     ;
 
     public final String label;
