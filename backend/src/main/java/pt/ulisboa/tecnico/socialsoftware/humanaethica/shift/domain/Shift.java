@@ -1,15 +1,30 @@
 package pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain;
 
-import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_END_TIME_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_LOCATION_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "shifts")
 public class Shift {
+    private static final int MIN_STRING_SIZE = 20;
+    private static final int MAX_STRING_SIZE = 200;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -39,6 +54,8 @@ public class Shift {
         setParticipantsLimit(shiftDto.getParticipantsLimit());
         setStartTime(DateHandler.toLocalDateTime(shiftDto.getStartTime()));
         setEndTime(DateHandler.toLocalDateTime(shiftDto.getEndTime()));
+
+        verifyInvariants();
     }
 
     public Integer getId() {
@@ -84,5 +101,36 @@ public class Shift {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    private void verifyInvariants() {
+        locationIsValid();
+        startTimeIsRequired();
+        endTimeIsRequired();
+        participantsLimitIsRequired();
+    }
+
+    private void locationIsValid() {
+        if (this.location == null || this.location.trim().length() < MIN_STRING_SIZE || this.location.trim().length() > MAX_STRING_SIZE) {
+            throw new HEException(SHIFT_LOCATION_INVALID);
+        }
+    }
+
+    private void startTimeIsRequired() {
+        if (this.startTime == null) {
+            throw new HEException(SHIFT_START_TIME_INVALID);
+        }
+    }
+
+    private void endTimeIsRequired() {
+        if (this.endTime == null) {
+            throw new HEException(SHIFT_END_TIME_INVALID);
+        }
+    }
+
+    private void participantsLimitIsRequired() {
+        if (this.participantsLimit == null) {
+            throw new HEException(SHIFT_PARTICIPANTS_LIMIT_INVALID);
+        }
     }
 }

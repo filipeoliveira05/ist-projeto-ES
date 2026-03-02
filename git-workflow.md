@@ -8,6 +8,8 @@ git pull
 git checkout -b "istID/númeroDoIssue"
 
 4. Implementar Tarefa
+- mvn clean test -Ptest -Dtest=CreateShiftMethodTest
+
 
 5. Commit da implementação da tarefa:
 - deve ter "Closes #n" no final da mensagem (ex: "git commit -m "feat: funcionalidade implementada" -m "Closes #1")

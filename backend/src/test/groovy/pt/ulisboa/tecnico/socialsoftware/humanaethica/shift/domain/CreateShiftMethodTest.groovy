@@ -5,8 +5,11 @@ import org.springframework.boot.test.context.TestConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.BeanConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
+import spock.lang.Unroll
 
 @DataJpaTest
 class CreateShiftMethodTest extends SpockTest {
@@ -14,7 +17,7 @@ class CreateShiftMethodTest extends SpockTest {
     def shiftDto
 
     def static final SHIFT_PARTICIPANTS_LIMIT = 5
-    def static final SHIFT_LOCATION = "Online"
+    def static final SHIFT_LOCATION = "This is a valid location with more than twenty characters"
 
     def setup() {
         shiftDto = new ShiftDto()
@@ -39,17 +42,90 @@ class CreateShiftMethodTest extends SpockTest {
         1 * activity.addShift(_)
     }
 
-    def "create shift with null values"() {
+    @Unroll
+    def "create shift and violate location invariant: location=#location"() {
         given:
-        shiftDto.setParticipantsLimit(null)
-        shiftDto.setLocation(null)
+        shiftDto.setLocation(location)
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_LOCATION_INVALID
+        and:
+        1 * activity.addShift(_)
+
+        where:
+        location << [null, "", "   ", "short", "a".multiply(19), "a".multiply(201)]
+    }
+
+    def "create shift with location at minimum boundary"() {
+        given:
+        shiftDto.setLocation("a".multiply(20))
 
         when:
         def result = new Shift(activity, shiftDto)
 
         then:
-        result.getParticipantsLimit() == null
-        result.getLocation() == null
+        result.getLocation() == "a".multiply(20)
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with location at maximum boundary"() {
+        given:
+        shiftDto.setLocation("a".multiply(200))
+
+        when:
+        def result = new Shift(activity, shiftDto)
+
+        then:
+        result.getLocation() == "a".multiply(200)
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with null start time"() {
+        given:
+        shiftDto.setStartTime(null)
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_START_TIME_INVALID
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with null end time"() {
+        given:
+        shiftDto.setEndTime(null)
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_END_TIME_INVALID
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with null participants limit"() {
+        given:
+        shiftDto.setParticipantsLimit(null)
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID
+        and:
+        1 * activity.addShift(_)
     }
 
     @TestConfiguration
