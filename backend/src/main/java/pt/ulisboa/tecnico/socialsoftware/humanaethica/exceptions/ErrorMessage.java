@@ -72,6 +72,7 @@ public enum ErrorMessage {
     SHIFT_START_TIME_INVALID("Shift start time is not valid"),
     SHIFT_END_TIME_INVALID("Shift end time is not valid"),
     SHIFT_PARTICIPANTS_LIMIT_INVALID("Shift participants limit is not valid"),
+    SHIFT_START_TIME_AFTER_END_TIME("Shift start time is after end time"),
     ;
 
     public final String label;

@@ -248,6 +248,11 @@ class SpockTest extends Specification {
     }
 
 
+    // shift
+
+    public static final Integer SHIFT_PARTICIPANTS_LIMIT = 5
+    public static final String SHIFT_LOCATION = "This is a valid location with more than twenty characters"
+
     // enrollment
 
     public static final String ENROLLMENT_MOTIVATION_1 = "enrollment motivation 1"

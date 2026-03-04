@@ -12,59 +12,19 @@ Este plano segue o **Git Workflow** definido, dividindo o trabalho em tarefas gr
 
 ## Passo 1: Estrutura Base (Sequencial)
 
-### Tarefa 1 (Membro A)
+### Tarefa 1 (Filipe)
 
 - **Issue:** `Definir Entidade Shift, DTO e Repositório`
 - **Descrição:**
-  - Criar `Shift.java` em `activity/domain` com atributos (data, limite, etc.) e relação `@ManyToOne` com `Activity`.
+  - Criar `Shift.java` em `shift/domain` com atributos (`startTime`, `endTime`, `participantsLimit`, `location`) e relação `@ManyToOne` com `Activity`.
   - Criar `ShiftDto.java`.
   - Criar `ShiftRepository.java`.
   - Adicionar lista de shifts em `Activity.java`.
-  - **Testes:** `CreateShiftMethodTest.groovy` (apenas construtor base e getters/setters, sem validações).
-    - Teste 1: se os argumentos estiverem corretos, o construtor fica como é suposto.
-    - Teste 2:
-- **Branch:** `istID/1-create-shift-base`
-
-SPOCK TESTS - Groovy
-
-1. Setup: preciso de uma activity e de um shiftDto. (bloco given)
-2. Stimulus: executar o teste. (bloco when)
-3. Response: verificar se a invocação do método funcionou como era suposto. (bloco then)
-4. Cleanup: restabelecer o estado partilhado entre testes. (bloco cleanup)
-
-Boas Práticas:
-
-- fazer cleanup quando se fazem alterações ao estado partilhado.
-- definir contantes estáticas em vez de usar números soltos.
-
-```groovy
-class CreateShiftTest extends SpockTest {
-  def activity
-  def shiftDto
-
-  // definir constantes no SpockTest
-  def numberOfParticipants = 3
-
-  def setup() {
-    given:
-    // definir as coisas que são úteis para todos os testes da classe CreateShiftTest
-    activity = Mock()
-    shiftDto = new ShiftDto()
-    shiftDto.setParticipantsNumberLimit()
-  }
-
-  def "create Shift successfully" () {
-    // não é preciso given. tudo o que precisamos está no setup()
-
-    when:
-    def result = new Shift(a, shiftDto)
-
-    then:
-    result.participantsNumberLimit = numberOfParticipants
-
-  }
-}
-```
+  - **Testes:** `CreateShiftMethodTest.groovy`:
+    - Apenas construtor base, sem validações.
+    - Constantes `SHIFT_PARTICIPANTS_LIMIT` e `SHIFT_LOCATION` no `SpockTest.groovy`.
+    - Testes com `Activity` como Mock (testes de domínio isolados).
+- **Branch:** `ist1110633/1-create-shift-base`
 
 ---
 
@@ -72,98 +32,193 @@ class CreateShiftTest extends SpockTest {
 
 _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros podem implementar invariantes em paralelo. Resolver conflitos no ficheiro de testes ao fazer merge._
 
-### Tarefa 2 (Membro A)
+### Tarefa 2 (Chico)
 
 - **Issue:** `Invariante 1 (Shift): Atributos Obrigatórios e Tamanho`
 - **Descrição:**
-  - Garantir que atributos não são nulos.
-  - Strings (ex: nome/descrição se houver) devem ter 20-200 caracteres.
-  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`.
-- **Branch:** `istID/2-shift-invariant-attributes`
+  - Garantir que atributos `startTime`, `endTime`, `participantsLimit` e `location` não são nulos.
+  - Strings (`location`) devem ter 20-200 caracteres.
+  - Adicionar mensagens de erro em `ErrorMessage.java`: `SHIFT_LOCATION_INVALID`, `SHIFT_START_TIME_INVALID`, `SHIFT_END_TIME_INVALID`, `SHIFT_PARTICIPANTS_LIMIT_INVALID`.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`:
+    - Testes null, vazio, espaços, demasiado curto (19 chars), demasiado longo (201 chars), fronteiras (20, 200).
+- **Branch:** `ist1110720/2-shift-invariant-attributes`
 
-### Tarefa 3 (Membro B)
+### Tarefa 3 (Filipe)
 
 - **Issue:** `Invariante 2 (Shift): Data Início anterior a Fim`
 - **Descrição:**
-  - Validar no construtor/setters: `beginDate < endDate`.
-  - **Testes:** Adicionar casos de erro de datas trocadas em `CreateShiftMethodTest.groovy`.
-- **Branch:** `istID/3-shift-invariant-dates-order`
+  - Verificar `startTime.isBefore(endTime)` e rejeitar se igual ou posterior.
+  - Adicionar mensagem de erro em `ErrorMessage.java`: `SHIFT_START_TIME_AFTER_END_TIME`.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`.
+    - `startTime` > `endTime`
+    - `startTime` == `endTime`.
+- **Branch:** `ist1110633/3-shift-invariant-dates-order`
 
-### Tarefa 4 (Membro A)
+### Tarefa 4 (Chico)
 
 - **Issue:** `Invariante 3 (Shift): Datas dentro do período da Atividade`
 - **Descrição:**
-  - Validar: `shift.begin >= activity.deadline` (ou data inicio) e `shift.end <= activity.end`.
-  - **Testes:** Testar shifts fora do prazo da atividade.
-- **Branch:** `istID/4-shift-invariant-activity-period`
+  - Adicionar método `shiftTimesWithinActivityPeriod()` em `Shift.java`:
+    - `this.startTime` deve ser `>=` `activity.getStartingDate()` (não anterior ao início da atividade).
+    - `this.endTime` deve ser `<=` `activity.getEndingDate()` (não posterior ao fim da atividade).
+  - Adicionar mensagem de erro em `ErrorMessage.java`: `SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD`.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`.
+    - No `setup()` ou nos testes, usar `activity.getStartingDate() >> ...` e `activity.getEndingDate() >> ...` para configurar o `Mock` da `Activity`.
+    - Caso 1: `shift.startTime` antes de `activity.startingDate` (erro).
+    - Caso 2: `shift.endTime` depois de `activity.endingDate` (erro).
+    - Caso 3: ambas fora do período (erro).
+    - Caso 4: fronteiras (`start == activity.startingDate`, `end == activity.endingDate`) (sucesso).
+- **Branch:** `ist1110720/4-shift-invariant-activity-period`
 
-### Tarefa 5 (Membro B)
+### Tarefa 5 (Filipe)
 
 - **Issue:** `Invariante 4 (Shift): Limite de Participantes Positivo`
 - **Descrição:**
-  - Validar: `participantsLimit > 0`.
-  - **Testes:** Testar com 0 e números negativos.
-- **Branch:** `istID/5-shift-invariant-limit-positive`
+  - Adicionar método `participantsLimitIsPositive()` em `Shift.java`:
+    - `if (this.participantsLimit <= 0)` (lançar exceção).
+  - Adicionar mensagem de erro em `ErrorMessage.java` ou reutilizar `SHIFT_PARTICIPANTS_LIMIT_INVALID` que já existe.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`:
+    - Testar com 0 e números negativos (Usar `@Unroll` com `where: limit << [0, -1, -10]`)
+- **Branch:** `ist1110633/5-shift-invariant-limit-positive`
 
-### Tarefa 6 (Membro A)
+### Tarefa 6 (Chico)
 
 - **Issue:** `Invariante 5 (Shift): Apenas em Atividades Aprovadas`
 - **Descrição:**
-  - Validar: `activity.state == APPROVED`.
-  - **Testes:** Tentar criar shift em atividade `SUBMITTED` ou `REJECTED`.
-- **Branch:** `istID/6-shift-invariant-activity-approved`
+  - Adicionar método `activityIsApproved()` em `Shift.java`:
+    - `if (this.activity.getState() != Activity.State.APPROVED)` (lançar exceção).
+  - Adicionar mensagem de erro em `ErrorMessage.java`: `SHIFT_ACTIVITY_NOT_APPROVED`.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`:
+    - No `setup()`, adicionar `activity.getState() >> Activity.State.APPROVED` para o caso padrão.
+    - Caso de erro 1: `activity.getState() >> Activity.State.REPORTED` (exceção).
+    - Caso de erro 2: `activity.getState() >> Activity.State.SUSPENDED` (exceção).
+    - Usar `@Unroll` com `where: state << [Activity.State.REPORTED, Activity.State.SUSPENDED]`.
+    - Todos os testes anteriores precisam de ser atualizados para fornecer `activity.getState() >> Activity.State.APPROVED` no `Mock`, senão irão falhar (Mock devolve null por defeito).
+- **Branch:** `ist1110720/6-shift-invariant-activity-approved`
 
-### Tarefa 7 (Membro B)
+### Tarefa 7 (Filipe)
 
 - **Issue:** `Invariante 6 (Shift): Soma dos limites dos Shifts <= Limite da Atividade`
 - **Descrição:**
-  - Validar se a soma dos `participantsLimit` dos shifts não excede o da Activity.
-  - **Testes:** Criar vários shifts até estourar o limite.
-- **Branch:** `istID/7-shift-invariant-total-limit`
+  - Adicionar método `totalParticipantsLimitWithinActivityLimit()` em `Shift.java`:
+    - Calcular soma: `activity.getShifts().stream().mapToInt(Shift::getParticipantsLimit).sum()`.
+    - Se a soma `>` `activity.getParticipantsNumberLimit()` (lançar exceção).
+  - Adicionar mensagem de erro em `ErrorMessage.java`: `SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED`.
+  - **Testes:** Adicionar casos de erro em `CreateShiftMethodTest.groovy`:
+    - `Mock` de `Activity` deve devolver `activity.getParticipantsNumberLimit() >> 5`.
+    - `Mock` de `Activity` deve devolver `activity.getShifts() >> [...]` com shifts existentes.
+    - Caso sucesso: shifts existentes com soma 2, novo shift com limit 3 = 5 <= 5 (sucesso).
+    - Caso erro: shifts existentes com soma 3, novo shift com limit 3 = 6 > 5 (erro).
+    - Caso fronteira: soma exata igual ao limite (sucesso).
+- **Branch:** `ist1110633/7-shift-invariant-total-limit`
 
 ---
 
 ## Passo 3: Serviços e Controladores (Criação)
 
-### Tarefa 8 (Membro B)
+### Tarefa 8 (Chico)
 
 - **Issue:** `Serviço de Criação de Shift`
 - **Descrição:**
-  - Implementar `createShift` em `ActivityService`.
-  - Deve buscar a Activity, criar o Shift (chamando o domínio) e salvar.
-  - **Testes:** `CreateShiftServiceTest.groovy` (Componente).
-- **Branch:** `istID/8-service-create-shift`
+  - Criar `ShiftService.java` em `shift/`:
 
-### Tarefa 9 (Membro A)
+    ```java
+    @Transactional
+    public ShiftDto createShift(Integer activityId, ShiftDto shiftDto)
+    ```
+
+    - Validar `activityId` não null e que Activity existe.
+    - Validar `shiftDto` não null.
+    - Buscar Activity do repositório.
+    - Criar `new Shift(activity, shiftDto)` (domínio faz as validações).
+    - `shiftRepository.save(shift)`.
+    - Retornar `new ShiftDto(shift)`.
+
+  - Seguir o padrão de `EnrollmentService.createEnrollment()` e `ParticipationService.createParticipation()`.
+  - **Testes:** Criar ficheiro `CreateShiftServiceTest.groovy` (em `shift/service/`):
+    - Tipo: teste de componente (com BD, sem Mocks).
+    - `setup()`: criar Institution, Member, Theme, Activity na BD (usar helpers do `SpockTest`).
+    - Caso sucesso: criar shift com dados válidos, verificar DTO retornado e persistência na BD.
+    - Caso erro: `activityId` null (exceção).
+    - Caso erro: Activity não existe (exceção).
+    - Caso erro: `shiftDto` null (exceção).
+
+- **Branch:** `ist1110720/8-service-create-shift`
+
+### Tarefa 9 (Filipe)
 
 - **Issue:** `WebService de Criação de Shift`
 - **Descrição:**
-  - Implementar endpoint `POST /activities/{activityId}/shifts` em `ActivityController`.
-  - Controlo de acesso (apenas membro da instituição).
-  - **Testes:** `CreateShiftWebServiceIT.groovy`.
-- **Branch:** `istID/9-webservice-create-shift`
+  - Criar `ShiftController.java` em `shift/`:
+
+    ```java
+    @PostMapping("/activities/{activityId}/shifts")
+    @PreAuthorize("hasRole('ROLE_MEMBER') and hasPermission(#activityId, 'ACTIVITY.MEMBER')")
+    public ShiftDto createShift(Principal principal, @PathVariable Integer activityId, @Valid @RequestBody ShiftDto shiftDto)
+    ```
+
+    - Controlo de acesso: apenas membro da instituição da atividade (usar `ACTIVITY.MEMBER` que já existe no `HEPermissionEvaluator`)
+
+  - **Testes:** Criar ficheiro `CreateShiftWebServiceIT.groovy` (em `shift/webservice/`):
+    - Tipo: teste de integração com WebClient
+    - Setup: criar dados na BD (institution, member, activity)
+    - Caso sucesso: membro da instituição cria shift (200)
+    - Testes de acesso:
+      - Voluntário tenta criar (403)
+      - Membro de outra instituição (403)
+      - Utilizador não autenticado (401/403)
+      - Admin tenta criar (403)
+
+- **Branch:** `ist1110633/9-webservice-create-shift`
 
 ---
 
 ## Passo 4: Serviços e Controladores (Leitura)
 
-### Tarefa 10 (Membro B)
+### Tarefa 10 (Chico)
 
 - **Issue:** `Serviço de Listagem de Shifts`
 - **Descrição:**
-  - Implementar `getShiftsByActivity` em `ActivityService`.
-  - Converter lista de domínio para DTOs.
-  - **Testes:** `GetShiftsByActivityServiceTest.groovy`.
-- **Branch:** `istID/10-service-get-shifts`
+  - Adicionar a `ShiftService.java`:
 
-### Tarefa 11 (Membro A)
+    ```java
+    @Transactional
+    public List<ShiftDto> getShiftsByActivity(Integer activityId)
+    ```
+
+    - Validar `activityId` não null e que Activity existe
+    - Buscar shifts via `activity.getShifts()` ou query no `ShiftRepository`.
+    - Converter para DTOs com stream
+    - Ordenar (por `startTime` é razoável)
+
+  - **Testes:** Criar ficheiro `GetShiftsByActivityServiceTest.groovy` (em `shift/service/`):
+    - Setup: criar Activity com 2-3 shifts na BD
+    - Caso sucesso: retorna lista correta
+    - Caso lista vazia: Activity sem shifts (retorna lista vazia)
+    - Caso erro: activityId null (exceção)
+    - Caso erro: Activity não existe (exceção)
+
+- **Branch:** `ist1110720/10-service-get-shifts`
+
+### Tarefa 11 (Filipe)
 
 - **Issue:** `WebService de Listagem de Shifts`
 - **Descrição:**
-  - Implementar endpoint `GET /activities/{activityId}/shifts` em `ActivityController`.
-  - Acesso público (qualquer utilizador).
-  - **Testes:** `GetShiftsByActivityWebServiceIT.groovy`.
-- **Branch:** `istID/11-webservice-get-shifts`
+  - Adicionar a `ShiftController.java`:
+
+    ```java
+    @GetMapping("/activities/{activityId}/shifts")
+    public List<ShiftDto> getShiftsByActivity(@PathVariable Integer activityId)
+    ```
+
+    - Sem `@PreAuthorize`: acesso público (qualquer utilizador, registado ou não).
+    - Seguir o padrão do `getActivities()` no `ActivityController` que também é público
+
+  - **Testes:** Criar ficheiro `GetShiftsByActivityWebServiceIT.groovy` (em `shift/webservice/`):
+    - Caso sucesso: qualquer utilizador (voluntário, membro, admin, não autenticado) obtém a lista
+    - Verificar dados corretos na resposta
+
+- **Branch:** `ist1110633/11-webservice-get-shifts`
 
 ---
 
