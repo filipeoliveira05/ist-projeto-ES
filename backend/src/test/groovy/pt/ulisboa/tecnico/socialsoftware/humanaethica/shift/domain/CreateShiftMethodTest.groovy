@@ -26,6 +26,8 @@ class CreateShiftMethodTest extends SpockTest {
         activity.getStartingDate() >> IN_ONE_DAY
         activity.getEndingDate() >> IN_THREE_DAYS
         activity.getState() >> Activity.State.APPROVED
+        activity.getParticipantsNumberLimit() >> SHIFT_PARTICIPANTS_LIMIT
+        activity.getShifts() >> []
     }
 
     def "create shift successfully"() {
@@ -247,6 +249,67 @@ class CreateShiftMethodTest extends SpockTest {
 
         where:
         state << [Activity.State.REPORTED, Activity.State.SUSPENDED]
+    }
+
+    def "create shift and violate total participants limit invariant"() {
+        given: "an existing shift already using 3 of 5 spots"
+        def activityWithShifts = Mock(Activity)
+        activityWithShifts.getStartingDate() >> IN_ONE_DAY
+        activityWithShifts.getEndingDate() >> IN_THREE_DAYS
+        activityWithShifts.getState() >> Activity.State.APPROVED
+        activityWithShifts.getParticipantsNumberLimit() >> SHIFT_PARTICIPANTS_LIMIT
+        def existingShift = Mock(Shift)
+        existingShift.getParticipantsLimit() >> 3
+        activityWithShifts.getShifts() >> [existingShift]
+        shiftDto.setParticipantsLimit(3)
+
+        when:
+        new Shift(activityWithShifts, shiftDto)
+
+        then: "total is 3 + 3 = 6 > 5"
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED
+        and:
+        1 * activityWithShifts.addShift(_)
+    }
+
+    def "create shift at exact total participants limit boundary"() {
+        given: "an existing shift already using 2 of 5 spots"
+        def activityWithShifts = Mock(Activity)
+        activityWithShifts.getStartingDate() >> IN_ONE_DAY
+        activityWithShifts.getEndingDate() >> IN_THREE_DAYS
+        activityWithShifts.getState() >> Activity.State.APPROVED
+        activityWithShifts.getParticipantsNumberLimit() >> SHIFT_PARTICIPANTS_LIMIT
+        def existingShift = Mock(Shift)
+        existingShift.getParticipantsLimit() >> 2
+        activityWithShifts.getShifts() >> [existingShift]
+        shiftDto.setParticipantsLimit(3)
+
+        when:
+        def result = new Shift(activityWithShifts, shiftDto)
+
+        then: "total is 2 + 3 = 5 <= 5, success"
+        result.getParticipantsLimit() == 3
+        and:
+        1 * activityWithShifts.addShift(_)
+    }
+
+    def "create shift filters itself from total participants limit calculation"() {
+        given: "activity captures the new shift via addShift"
+        def activityWithCapture = Mock(Activity)
+        activityWithCapture.getStartingDate() >> IN_ONE_DAY
+        activityWithCapture.getEndingDate() >> IN_THREE_DAYS
+        activityWithCapture.getState() >> Activity.State.APPROVED
+        activityWithCapture.getParticipantsNumberLimit() >> SHIFT_PARTICIPANTS_LIMIT
+        def capturedShifts = []
+        activityWithCapture.addShift(_) >> { Shift s -> capturedShifts.add(s) }
+        activityWithCapture.getShifts() >> { capturedShifts }
+
+        when:
+        def result = new Shift(activityWithCapture, shiftDto)
+
+        then: "shift excludes itself from sum, total = 0 + 5 = 5 <= 5"
+        result.getParticipantsLimit() == SHIFT_PARTICIPANTS_LIMIT
     }
 
     @TestConfiguration
