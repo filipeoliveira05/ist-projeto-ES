@@ -2,9 +2,22 @@ package pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain;
 
 import java.time.LocalDateTime;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.*;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_ACTIVITY_NOT_APPROVED;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_END_TIME_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_LOCATION_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_AFTER_END_TIME;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
@@ -94,6 +107,7 @@ public class Shift {
     }
 
     private void verifyInvariants() {
+        activityIsApproved();
         locationIsValid();
         startTimeIsRequired();
         endTimeIsRequired();
@@ -142,6 +156,12 @@ public class Shift {
     private void participantsLimitIsPositive() {
         if (this.participantsLimit <= 0) {
             throw new HEException(SHIFT_PARTICIPANTS_LIMIT_INVALID);
+        }
+    }
+
+    private void activityIsApproved() {
+        if (this.activity.getState() != Activity.State.APPROVED) {
+            throw new HEException(SHIFT_ACTIVITY_NOT_APPROVED);
         }
     }
 }

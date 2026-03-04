@@ -74,6 +74,7 @@ public enum ErrorMessage {
     SHIFT_PARTICIPANTS_LIMIT_INVALID("Shift participants limit is not valid"),
     SHIFT_START_TIME_AFTER_END_TIME("Shift start time is after end time"),
     SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD("Shift times must be within the activity period"),
+    SHIFT_ACTIVITY_NOT_APPROVED("Shifts can only be added to activities in the APPROVED state"),
     ;
 
     public final String label;

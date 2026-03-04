@@ -25,6 +25,7 @@ class CreateShiftMethodTest extends SpockTest {
 
         activity.getStartingDate() >> IN_ONE_DAY
         activity.getEndingDate() >> IN_THREE_DAYS
+        activity.getState() >> Activity.State.APPROVED
     }
 
     def "create shift successfully"() {
@@ -225,6 +226,27 @@ class CreateShiftMethodTest extends SpockTest {
 
         where:
         limit << [0, -1, -10]
+    }
+
+    @Unroll
+    def "create shift and violate activity approved invariant: state=#state"() {
+        given:
+        def unapprovedActivity = Mock(Activity)
+        unapprovedActivity.getStartingDate() >> IN_ONE_DAY
+        unapprovedActivity.getEndingDate() >> IN_THREE_DAYS
+        unapprovedActivity.getState() >> state
+
+        when:
+        new Shift(unapprovedActivity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_ACTIVITY_NOT_APPROVED
+        and:
+        1 * unapprovedActivity.addShift(_)
+
+        where:
+        state << [Activity.State.REPORTED, Activity.State.SUSPENDED]
     }
 
     @TestConfiguration
