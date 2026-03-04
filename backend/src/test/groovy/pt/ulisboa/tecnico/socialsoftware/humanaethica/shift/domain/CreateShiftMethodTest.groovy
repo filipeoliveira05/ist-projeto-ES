@@ -22,6 +22,9 @@ class CreateShiftMethodTest extends SpockTest {
         shiftDto.setLocation(SHIFT_LOCATION)
         shiftDto.setStartTime(DateHandler.toISOString(IN_ONE_DAY))
         shiftDto.setEndTime(DateHandler.toISOString(IN_TWO_DAYS))
+
+        activity.getStartingDate() >> IN_ONE_DAY
+        activity.getEndingDate() >> IN_THREE_DAYS
     }
 
     def "create shift successfully"() {
@@ -144,6 +147,66 @@ class CreateShiftMethodTest extends SpockTest {
         start       | end
         IN_TWO_DAYS | IN_ONE_DAY
         IN_ONE_DAY  | IN_ONE_DAY
+    }
+
+    def "create shift with start time before activity starting date"() {
+        given:
+        shiftDto.setStartTime(DateHandler.toISOString(ONE_DAY_AGO))
+        shiftDto.setEndTime(DateHandler.toISOString(IN_TWO_DAYS))
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with end time after activity ending date"() {
+        given: "activity ends at IN_THREE_DAYS"
+        shiftDto.setStartTime(DateHandler.toISOString(IN_ONE_DAY))
+        shiftDto.setEndTime(DateHandler.toISOString(IN_THREE_DAYS.plusDays(1)))
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with both times outside activity period"() {
+        given:
+        shiftDto.setStartTime(DateHandler.toISOString(ONE_DAY_AGO))
+        shiftDto.setEndTime(DateHandler.toISOString(IN_THREE_DAYS.plusDays(1)))
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD
+        and:
+        1 * activity.addShift(_)
+    }
+
+    def "create shift with times at activity boundaries"() {
+        given: "shift starts at activity start and ends at activity end"
+        shiftDto.setStartTime(DateHandler.toISOString(IN_ONE_DAY))
+        shiftDto.setEndTime(DateHandler.toISOString(IN_THREE_DAYS))
+
+        when:
+        def result = new Shift(activity, shiftDto)
+
+        then: "shift is created successfully"
+        result.getStartTime() == IN_ONE_DAY
+        result.getEndTime() == IN_THREE_DAYS
+        and:
+        1 * activity.addShift(_)
     }
 
     @TestConfiguration
