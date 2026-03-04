@@ -2,13 +2,24 @@ package pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain;
 
 import java.time.LocalDateTime;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_END_TIME_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_LOCATION_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_AFTER_END_TIME;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
-
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.*;
 
 @Entity
 @Table(name = "shifts")
@@ -99,6 +110,7 @@ public class Shift {
         startTimeIsRequired();
         endTimeIsRequired();
         startTimeBeforeEndTime();
+        shiftTimesWithinActivityPeriod();
         participantsLimitIsRequired();
     }
 
@@ -123,6 +135,12 @@ public class Shift {
     private void startTimeBeforeEndTime() {
         if (!this.startTime.isBefore(this.endTime)) {
             throw new HEException(SHIFT_START_TIME_AFTER_END_TIME);
+        }
+    }
+
+    private void shiftTimesWithinActivityPeriod() {
+        if (this.startTime.isBefore(this.activity.getStartingDate()) || this.endTime.isAfter(this.activity.getEndingDate())) {
+            throw new HEException(SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD);
         }
     }
 
