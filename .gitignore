@@ -5,6 +5,7 @@
 scripts
 
 backend/src/main/resources/static/documents/declarations
+backend/src/main/resources/application-test-int.properties
 frontend/cypress.env.json
 data/access.log
 data/error.log
