@@ -18,6 +18,7 @@ import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMes
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_AFTER_END_TIME;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
@@ -115,6 +116,7 @@ public class Shift {
         shiftTimesWithinActivityPeriod();
         participantsLimitIsRequired();
         participantsLimitIsPositive();
+        totalParticipantsLimitWithinActivityLimit();
     }
 
     private void locationIsValid() {
@@ -162,6 +164,16 @@ public class Shift {
     private void activityIsApproved() {
         if (this.activity.getState() != Activity.State.APPROVED) {
             throw new HEException(SHIFT_ACTIVITY_NOT_APPROVED);
+        }
+    }
+
+    private void totalParticipantsLimitWithinActivityLimit() {
+        int totalLimit = this.activity.getShifts().stream()
+                .filter(shift -> shift != this)
+                .mapToInt(Shift::getParticipantsLimit)
+                .sum() + this.participantsLimit;
+        if (totalLimit > this.activity.getParticipantsNumberLimit()) {
+            throw new HEException(SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED);
         }
     }
 }
