@@ -16,9 +16,6 @@ class CreateShiftMethodTest extends SpockTest {
     Activity activity = Mock()
     def shiftDto
 
-    def static final SHIFT_PARTICIPANTS_LIMIT = 5
-    def static final SHIFT_LOCATION = "This is a valid location with more than twenty characters"
-
     def setup() {
         shiftDto = new ShiftDto()
         shiftDto.setParticipantsLimit(SHIFT_PARTICIPANTS_LIMIT)
@@ -126,6 +123,27 @@ class CreateShiftMethodTest extends SpockTest {
         error.getErrorMessage() == ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID
         and:
         1 * activity.addShift(_)
+    }
+
+    @Unroll
+    def "create shift and violate start time before end time invariant: start=#start, end=#end"() {
+        given:
+        shiftDto.setStartTime(DateHandler.toISOString(start))
+        shiftDto.setEndTime(DateHandler.toISOString(end))
+
+        when:
+        new Shift(activity, shiftDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_START_TIME_AFTER_END_TIME
+        and:
+        1 * activity.addShift(_)
+
+        where:
+        start       | end
+        IN_TWO_DAYS | IN_ONE_DAY
+        IN_ONE_DAY  | IN_ONE_DAY
     }
 
     @TestConfiguration

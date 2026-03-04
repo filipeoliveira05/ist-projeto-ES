@@ -2,22 +2,13 @@ package pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain;
 
 import java.time.LocalDateTime;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_END_TIME_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_LOCATION_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
+
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.*;
 
 @Entity
 @Table(name = "shifts")
@@ -107,6 +98,7 @@ public class Shift {
         locationIsValid();
         startTimeIsRequired();
         endTimeIsRequired();
+        startTimeBeforeEndTime();
         participantsLimitIsRequired();
     }
 
@@ -125,6 +117,12 @@ public class Shift {
     private void endTimeIsRequired() {
         if (this.endTime == null) {
             throw new HEException(SHIFT_END_TIME_INVALID);
+        }
+    }
+
+    private void startTimeBeforeEndTime() {
+        if (!this.startTime.isBefore(this.endTime)) {
+            throw new HEException(SHIFT_START_TIME_AFTER_END_TIME);
         }
     }
 
