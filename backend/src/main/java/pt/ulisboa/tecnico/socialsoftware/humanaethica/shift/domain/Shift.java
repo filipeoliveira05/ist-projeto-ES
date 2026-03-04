@@ -2,21 +2,9 @@ package pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain;
 
 import java.time.LocalDateTime;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_END_TIME_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_LOCATION_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_PARTICIPANTS_LIMIT_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_AFTER_END_TIME;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_START_TIME_INVALID;
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.SHIFT_TIMES_OUTSIDE_ACTIVITY_PERIOD;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.*;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler;
@@ -112,6 +100,7 @@ public class Shift {
         startTimeBeforeEndTime();
         shiftTimesWithinActivityPeriod();
         participantsLimitIsRequired();
+        participantsLimitIsPositive();
     }
 
     private void locationIsValid() {
@@ -146,6 +135,12 @@ public class Shift {
 
     private void participantsLimitIsRequired() {
         if (this.participantsLimit == null) {
+            throw new HEException(SHIFT_PARTICIPANTS_LIMIT_INVALID);
+        }
+    }
+
+    private void participantsLimitIsPositive() {
+        if (this.participantsLimit <= 0) {
             throw new HEException(SHIFT_PARTICIPANTS_LIMIT_INVALID);
         }
     }
