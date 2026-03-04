@@ -29,6 +29,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.ReportRepository
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.ReportService
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.domain.Report
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.dto.ReportDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.ShiftService
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.repository.ShiftRepository
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.theme.domain.Theme
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.UserApplicationalService
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.UserService
@@ -253,6 +255,11 @@ class SpockTest extends Specification {
     public static final Integer SHIFT_PARTICIPANTS_LIMIT = 5
     public static final String SHIFT_LOCATION = "This is a valid location with more than twenty characters"
 
+    @Autowired
+    ShiftService shiftService
+    @Autowired
+    ShiftRepository shiftRepository
+
     // enrollment
 
     public static final String ENROLLMENT_MOTIVATION_1 = "enrollment motivation 1"
@@ -331,6 +338,7 @@ class SpockTest extends Specification {
         assessmentRepository.deleteAll()
         participationRepository.deleteAll()
         enrollmentRepository.deleteAll()
+        shiftRepository.deleteAll()
         reportRepository.deleteAll()
         activityRepository.deleteAllActivityTheme()
         activityRepository.deleteAll()
