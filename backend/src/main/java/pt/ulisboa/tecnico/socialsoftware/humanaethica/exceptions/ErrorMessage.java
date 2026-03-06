@@ -81,6 +81,7 @@ public enum ErrorMessage {
 
     // Enrollment-Shift
     ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES("All shifts in an enrollment must belong to the same activity"),
+    ENROLLMENT_SHIFTS_OVERLAP("The shifts in an enrollment must not have overlapping time periods"),
     ;
 
     public final String label;

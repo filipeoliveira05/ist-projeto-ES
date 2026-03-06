@@ -17,6 +17,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentD
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ENROLLMENT_AFTER_DEADLINE;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ENROLLMENT_REQUIRES_MOTIVATION;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ENROLLMENT_SHIFTS_OVERLAP;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ENROLLMENT_VOLUNTEER_IS_ALREADY_ENROLLED;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift;
@@ -128,6 +129,7 @@ public class Enrollment {
         enrollOnce();
         enrollBeforeDeadline();
         shiftsFromSameActivity();
+        shiftsDoNotOverlap();
     }
 
     private void motivationIsRequired() {
@@ -160,6 +162,18 @@ public class Enrollment {
         Activity firstActivity = this.shifts.get(0).getActivity();
         if (this.shifts.stream().anyMatch(s -> !s.getActivity().equals(firstActivity))) {
             throw new HEException(ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES);
+        }
+    }
+
+    private void shiftsDoNotOverlap() {
+        for (int i = 0; i < this.shifts.size(); i++) {
+            for (int j = i + 1; j < this.shifts.size(); j++) {
+                Shift a = this.shifts.get(i);
+                Shift b = this.shifts.get(j);
+                if (a.getStartTime().isBefore(b.getEndTime()) && b.getStartTime().isBefore(a.getEndTime())) {
+                    throw new HEException(ENROLLMENT_SHIFTS_OVERLAP);
+                }
+            }
         }
     }
 }

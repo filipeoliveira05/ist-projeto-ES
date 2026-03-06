@@ -116,6 +116,10 @@ class CreateEnrollmentMethodTest extends SpockTest {
         otherEnrollment.getVolunteer() >> otherVolunteer
         shift1.getActivity() >> activity
         shift2.getActivity() >> activity
+        shift1.getStartTime() >> IN_ONE_DAY
+        shift1.getEndTime() >> IN_TWO_DAYS
+        shift2.getStartTime() >> IN_TWO_DAYS
+        shift2.getEndTime() >> IN_THREE_DAYS
 
         when:
         def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
@@ -176,6 +180,10 @@ class CreateEnrollmentMethodTest extends SpockTest {
         otherEnrollment.getVolunteer() >> otherVolunteer
         shift1.getActivity() >> activity
         shift2.getActivity() >> activity
+        shift1.getStartTime() >> IN_ONE_DAY
+        shift1.getEndTime() >> IN_TWO_DAYS
+        shift2.getStartTime() >> IN_TWO_DAYS
+        shift2.getEndTime() >> IN_THREE_DAYS
 
         when:
         def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
@@ -184,6 +192,100 @@ class CreateEnrollmentMethodTest extends SpockTest {
         result.shifts.size() == 2
         result.shifts.contains(shift1)
         result.shifts.contains(shift2)
+    }
+
+    def "create enrollment with overlapping shifts violates invariant"() {
+        given:
+        def shift1 = Mock(Shift)
+        def shift2 = Mock(Shift)
+        activity.getEnrollments() >> [otherEnrollment]
+        activity.getApplicationDeadline() >> IN_ONE_DAY
+        otherEnrollment.getVolunteer() >> otherVolunteer
+        shift1.getActivity() >> activity
+        shift2.getActivity() >> activity
+        and: 'shift1: 10:00-12:00, shift2: 11:00-13:00 (overlap)'
+        shift1.getStartTime() >> IN_ONE_DAY
+        shift1.getEndTime() >> IN_ONE_DAY.plusHours(2)
+        shift2.getStartTime() >> IN_ONE_DAY.plusHours(1)
+        shift2.getEndTime() >> IN_ONE_DAY.plusHours(3)
+
+        when:
+        new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.ENROLLMENT_SHIFTS_OVERLAP
+    }
+
+    def "create enrollment with adjacent shifts succeeds"() {
+        given:
+        def shift1 = Mock(Shift)
+        def shift2 = Mock(Shift)
+        activity.getEnrollments() >> [otherEnrollment]
+        activity.getApplicationDeadline() >> IN_ONE_DAY
+        otherEnrollment.getVolunteer() >> otherVolunteer
+        shift1.getActivity() >> activity
+        shift2.getActivity() >> activity
+        and: 'shift1 ends exactly when shift2 starts (not overlapping)'
+        shift1.getStartTime() >> IN_ONE_DAY
+        shift1.getEndTime() >> IN_TWO_DAYS
+        shift2.getStartTime() >> IN_TWO_DAYS
+        shift2.getEndTime() >> IN_THREE_DAYS
+
+        when:
+        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+
+        then:
+        result.shifts.size() == 2
+    }
+
+    def "create enrollment with non-overlapping shifts where first starts after second ends succeeds"() {
+        given:
+        def shift1 = Mock(Shift)
+        def shift2 = Mock(Shift)
+        activity.getEnrollments() >> [otherEnrollment]
+        activity.getApplicationDeadline() >> IN_ONE_DAY
+        otherEnrollment.getVolunteer() >> otherVolunteer
+        shift1.getActivity() >> activity
+        shift2.getActivity() >> activity
+        and: 'shift1 starts after shift2 ends (a.start >= b.end, short-circuits &&)'
+        shift1.getStartTime() >> IN_TWO_DAYS
+        shift1.getEndTime() >> IN_THREE_DAYS
+        shift2.getStartTime() >> IN_ONE_DAY
+        shift2.getEndTime() >> IN_ONE_DAY.plusHours(1)
+
+        when:
+        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+
+        then:
+        result.shifts.size() == 2
+    }
+
+    def "create enrollment with three shifts where first and third overlap violates invariant"() {
+        given:
+        def shift1 = Mock(Shift)
+        def shift2 = Mock(Shift)
+        def shift3 = Mock(Shift)
+        activity.getEnrollments() >> [otherEnrollment]
+        activity.getApplicationDeadline() >> IN_ONE_DAY
+        otherEnrollment.getVolunteer() >> otherVolunteer
+        shift1.getActivity() >> activity
+        shift2.getActivity() >> activity
+        shift3.getActivity() >> activity
+        and: 'shift1: 10:00-14:00, shift2: 14:00-16:00, shift3: 13:00-15:00 (shift1 and shift3 overlap)'
+        shift1.getStartTime() >> IN_ONE_DAY
+        shift1.getEndTime() >> IN_ONE_DAY.plusHours(4)
+        shift2.getStartTime() >> IN_ONE_DAY.plusHours(4)
+        shift2.getEndTime() >> IN_ONE_DAY.plusHours(6)
+        shift3.getStartTime() >> IN_ONE_DAY.plusHours(3)
+        shift3.getEndTime() >> IN_ONE_DAY.plusHours(5)
+
+        when:
+        new Enrollment(activity, volunteer, [shift1, shift2, shift3], enrolmentDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.ENROLLMENT_SHIFTS_OVERLAP
     }
 
     @TestConfiguration
