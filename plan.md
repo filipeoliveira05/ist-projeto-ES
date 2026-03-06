@@ -234,35 +234,283 @@ _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros pod
 
 - **Issue:** `Associar Shift a Enrollment`
 - **Descrição:**
-  - Alterar `Enrollment` para ter `List<Shift>`.
-  - Atualizar `EnrollmentDto`.
-  - Atualizar `EnrollmentService.createEnrollment` para receber IDs dos shifts.
-  - **Importante:** Garantir que testes existentes de Enrollment passam.
+  - Objetivo: Enrollment passa a ter `List<Shift>` (ManyToMany). Manter a relação Activity-Enrollment (será removida na Tarefa 15).
+  - Ficheiro `Enrollment.java`:
+    - Adicionar campo (no final quero que expliques o porquê de incluir o JoinTable complexo, tendo em conta que não existem no código base do projeto):
+
+    ```java
+    @ManyToMany
+    @JoinTable(name = "enrollment_shifts",
+        joinColumns = @JoinColumn(name = "enrollment_id"),
+        inverseJoinColumns = @JoinColumn(name = "shift_id"))
+    private List<Shift> shifts = new ArrayList<>();
+    ```
+
+    - Alterar construtor e chamar `setShifts(shifts)` onde internamente itera e chama `shift.addEnrollment(this)` para cada shift:
+
+    ```java
+    public Enrollment(Activity activity, Volunteer volunteer, List<Shift> shifts, EnrollmentDto enrollmentDto)
+    ```
+
+    - Adicionar getters/setters: `getShifts()`, `setShifts(List<Shift>)`, `addShift(Shift)`, `removeShift(Shift)`
+    - Nota: O parâmetro `Activity activity` continua nesta fase (será removido na Tarefa 15).
+
+  - Ficheiro `Shift.java`:
+    - Adicionar campo (lado inverso do ManyToMany):
+
+    ```java
+    @ManyToMany(mappedBy = "shifts")
+    private List<Enrollment> enrollments = new ArrayList<>();
+    ```
+
+    - Adicionar: `getEnrollments()`, `addEnrollment(Enrollment)`, `removeEnrollment(Enrollment)`.
+
+  - Ficheiro `EnrollmentDto.java`:
+    - Adicionar campo `List<Integer> shiftIds`
+    - No construtor `EnrollmentDto(Enrollment enrollment)`, preencher:
+
+    ```java
+    this.shiftIds = enrollment.getShifts().stream()
+      .map(Shift::getId)
+      .toList();
+    ```
+
+    - Adicionar getter/setter
+
+  - Ficheiro `EnrollmentService.java`:
+    - Injetar `ShiftRepository`
+    - Alterar `createEnrollment` para ler `enrollmentDto.getShiftIds()`, buscar os Shifts do repositório, e passá-los ao construtor:
+
+    ```java
+    List<Shift> shifts = enrollmentDto.getShiftIds() != null
+      ? enrollmentDto.getShiftIds().stream()
+          .map(id -> shiftRepository.findById(id).orElseThrow(...))
+          .toList()
+      : new ArrayList<>();
+    Enrollment enrollment = new Enrollment(activity, volunteer, shifts, enrollmentDto);
+    ```
+
+    - Nota: Manter o parâmetro `activityId` por agora.
+
+  - Ficheiro `SpockTest.groovy`:
+    - Alterar helper `createEnrollment(activity, volunteer, motivation)` para aceitar shifts (O valor default `[]` garante retrocompatibilidade com testes existentes):
+    ```groovy
+    def createEnrollment(activity, volunteer, motivation, shifts = []) {
+      def enrollmentDto = new EnrollmentDto()
+      enrollmentDto.setMotivation(motivation)
+      def enrollment = new Enrollment(activity, volunteer, shifts, enrollmentDto)
+      enrollmentRepository.save(enrollment)
+      return enrollment
+    }
+    ```
+  - Testes existentes a atualizar:
+    - `CreateEnrollmentMethodTest.groovy`: Alterar todas as chamadas `new Enrollment(activity, volunteer, enrolmentDto)` para `new Enrollment(activity, volunteer, [], enrolmentDto)`.
+    - `CreateEnrollmentServiceTest.groovy`: O service agora precisa de shiftIds no DTO. Para os testes existentes, passar `shiftIds = []` ou null deve continuar a funcionar (lista vazia de shifts é permitida nesta fase).
+    - `CreateEnrollmentWebServiceIT.groovy`: Idem, shiftIds pode ser vazio.
+    - `CreateParticipationWebServiceIT.groovy`: Usa `enrollmentService.createEnrollment(...)`, pode precisar de ajuste ao chamar com shifts.
+  - Novos testes:
+    - Em `CreateEnrollmentMethodTest.groovy`: Teste de sucesso com `shifts = [mockShift1, mockShift2]`, verificando que `enrollment.getShifts()` tem os shifts corretos.
+    - Em `CreateEnrollmentServiceTest.groovy`: Teste de sucesso criando shifts na BD primeiro, passando os seus IDs no DTO.
+
 - **Branch:** `istID/12-link-shift-enrollment`
 
 ### Tarefa 13 (Membro B)
 
 - **Issue:** `Invariante 7 (Enrollment/Shift): Shifts da mesma Activity`
 - **Descrição:**
-  - Validar: Todos os Shifts associados a um Enrollment devem pertencer à mesma Activity.
-  - **Testes:** Tentar criar Enrollment com shifts de atividades diferentes.
+  - Objetivo: Validar que todos os shifts associados a um enrollment pertencem à mesma activity.
+  - Ficheiro `Enrollment.java`:
+    - Adicionar método privado e chamar em `verifyInvariants()`:
+    ```java
+    private void shiftsFromSameActivity() {
+      if (this.shifts == null || this.shifts.isEmpty()) return;
+      Activity firstActivity = this.shifts.get(0).getActivity();
+      if (this.shifts.stream().anyMatch(s -> !s.getActivity().equals(firstActivity))) {
+          throw new HEException(ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES);
+      }
+    }
+    ```
+  - Ficheiro `ErrorMessage.java`:
+    - Adicionar `ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES("All shifts in an enrollment must belong to the same activity"),`.
+  - **Testes:**
+    - Em `CreateEnrollmentMethodTest.groovy`:
+      - Criar 2 Mock Activities e 2 Mock Shifts (cada um de activity diferente).
+      - Testar que `new Enrollment(activity, volunteer, [shift1, shift2], enrollmentDto)` lança `ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES`.
+      - Testar sucesso com 2 shifts da mesma activity
 - **Branch:** `istID/13-enrollment-invariant-same-activity`
 
 ### Tarefa 14 (Membro A)
 
 - **Issue:** `Invariante 8 (Enrollment/Shift): Sem sobreposição de turnos`
 - **Descrição:**
-  - Ao criar Enrollment, verificar se os Shifts escolhidos têm intersecção de datas (time overlap).
-  - **Testes:** `CreateEnrollmentMethodTest.groovy` com shifts sobrepostos.
+  - Objetivo: Ao criar um Enrollment, verificar que os shifts escolhidos não têm períodos sobrepostos.
+
+  - Ficheiro `Enrollment.java`:
+    - Adicionar método e chamar em `verifyInvariants()`:
+
+    ```java
+    private void shiftsDoNotOverlap() {
+      for (int i = 0; i < this.shifts.size(); i++) {
+          for (int j = i + 1; j < this.shifts.size(); j++) {
+              Shift a = this.shifts.get(i);
+              Shift b = this.shifts.get(j);
+              if (a.getStartTime().isBefore(b.getEndTime()) && b.getStartTime().isBefore(a.getEndTime())) {
+                  throw new HEException(ENROLLMENT_SHIFTS_OVERLAP);
+              }
+          }
+      }
+    }
+    ```
+
+  - Ficheiro `ErrorMessage.java`:
+    - Adicionar `ENROLLMENT_SHIFTS_OVERLAP("The shifts in an enrollment must not have overlapping time periods"),`.
+
+  - **Testes:**
+    - Em `CreateEnrollmentMethodTest.groovy`:
+      - Mock 2 shifts com períodos sobrepostos (ex: shift1: 10:00-12:00, shift2: 11:00-13:00) (exceção)
+      - Mock 2 shifts sem sobreposição (shift1: 10:00-12:00, shift2: 12:00-14:00) (sucesso)
+      - Mock 2 shifts adjacentes (end == start do outro) (sucesso: não sobrepostos)
+      - Mock 3 shifts onde o 1º e 3º se sobrepõem (exceção)
+
 - **Branch:** `istID/14-enrollment-invariant-overlap`
 
 ### Tarefa 15 (Membro B)
 
 - **Issue:** `Remover relação Activity-Enrollment`
 - **Descrição:**
-  - Remover campo `activity` de `Enrollment`.
-  - Refatorizar código que dependia disto (navegar via `shifts.get(0).getActivity()`).
-  - Corrigir testes de regressão.
+  - Objetivo: Enrollment deixa de ter referência direta a Activity. Navega-se via `shifts.get(0).getActivity()`.
+
+  - Ficheiro `Enrollment.java`:
+    - Remover campo `Activity activity` e `@ManyToOne`
+    - Remover `setActivity(Activity)` e `getActivity()` direto
+    - Adicionar método de conveniência (isto mantém retrocompatibilidade com código que chama `enrollment.getActivity()`):
+
+    ```java
+    public Activity getActivity() {
+      if (this.shifts == null || this.shifts.isEmpty()) return null;
+      return this.shifts.get(0).getActivity();
+    }
+    ```
+
+    - Alterar construtor para:
+
+    ```java
+    public Enrollment(Volunteer volunteer, List<Shift> shifts, EnrollmentDto enrollmentDto)
+    ```
+
+    - Remover o parâmetro `Activity activity` e `setActivity(activity)` / `activity.addEnrollment(this)`
+    - Alterar `delete()`: remover `activity.removeEnrollment(this)` (activity já não tem enrollment direto)
+      - Adicionar remoção do enrollment dos shifts: `this.shifts.forEach(s -> s.removeEnrollment(this))`
+      - **Nota:** Os métodos `removeShift(Shift)` em `Enrollment.java` e `removeEnrollment(Enrollment)` em `Shift.java` foram removidos na Tarefa 12 por não terem caller nessa fase (princípio do código mínimo). Devem ser re-adicionados nesta tarefa, onde `delete()` precisa de `removeEnrollment`, e testes devem cobrir ambos os métodos.
+
+    - Alterar `enrollOnce()`:
+
+    ```java
+    private void enrollOnce() {
+      Activity activity = getActivity();
+      if (activity == null) return;
+      // Check across all enrollments of all shifts in this activity
+      boolean alreadyEnrolled = this.shifts.stream()
+          .flatMap(s -> s.getEnrollments().stream())
+          .filter(e -> e != this)
+          .anyMatch(e -> e.getVolunteer() == this.volunteer);
+      if (alreadyEnrolled) {
+          throw new HEException(ENROLLMENT_VOLUNTEER_IS_ALREADY_ENROLLED);
+      }
+    }
+    ```
+
+    - Alterar `enrollBeforeDeadline()`:
+
+    ```java
+    private void enrollBeforeDeadline() {
+      Activity activity = getActivity();
+      if (activity != null && this.enrollmentDateTime.isAfter(activity.getApplicationDeadline())) {
+          throw new HEException(ENROLLMENT_AFTER_DEADLINE);
+      }
+    }
+    ```
+
+    - Alterar `editOrDeleteEnrollmentBeforeDeadline()`: idem, usar `getActivity()`.
+
+  - Ficheiro `Activity.java`:
+    - Remover campo `List<Enrollment> enrollments` e `@OneToMany`.
+    - Remover `getEnrollments()`, `setEnrollments()`, `addEnrollment()`, `removeEnrollment()`.
+    - Se for necessário obter enrollments de uma activity (ex: para DTOs), navegar via shifts:
+
+      ```java
+      public List<Enrollment> getEnrollments() {
+        return this.shifts.stream()
+            .flatMap(s -> s.getEnrollments().stream())
+            .distinct()
+            .toList();
+      }
+      ```
+
+      - Manter este helper se houver código externo que chama `activity.getEnrollments()`.
+
+  - Ficheiro `EnrollmentDto.java`:
+    - O campo `activityId` pode passar a ser calculado via `enrollment.getActivity().getId()` (que agora é o getter de conveniência).
+    - A propriedade `isParticipating` precisa de refatorização pois usava `enrollment.getActivity().getParticipations()`. Navegar via shifts:
+      ```java
+      this.isParticipating = enrollment.getShifts().stream()
+        .flatMap(s -> s.getActivity().getParticipations().stream())
+        .anyMatch(p -> p.getVolunteer().getId().equals(enrollment.getVolunteer().getId()));
+      ```
+  - Ficheiro `EnrollmentService.java`:
+    - Alterar `createEnrollment`:
+      - Assinatura: `createEnrollment(Integer userId, EnrollmentDto enrollmentDto)` (remover activityId)
+      - Buscar shifts via `enrollmentDto.getShiftIds()`
+      - Chamar `new Enrollment(volunteer, shifts, enrollmentDto)`
+    - Alterar `getEnrollmentsByActivity`: navegar via shifts
+      - Considerar criar query no `EnrollmentRepository`: `getEnrollmentsByShiftActivityId` ou fazer join
+    - Alterar `removeEnrollment`, `updateEnrollment`: ajustar referências
+
+  - Ficheiro `EnrollmentController.java`:
+    - Alterar `createEnrollment` para:
+
+      ```java
+      @PostMapping("/enrollments")
+      @PreAuthorize("(hasRole('ROLE_VOLUNTEER'))")
+      public EnrollmentDto createEnrollment(Principal principal, @Valid @RequestBody EnrollmentDto enrollmentDto)
+      ```
+
+      - Já não recebe `activityId` no path (a atividade é derivada dos shifts)
+
+    - O endpoint `GET /activities/{activityId}/enrollments` mantém-se, mas a query muda internamente.
+
+  - Ficheiro `EnrollmentRepository.java`:
+    - Atualizar query `getEnrollmentsByActivityId` para join via shifts:
+      ```java
+      @Query("SELECT DISTINCT e FROM Enrollment e JOIN e.shifts s WHERE s.activity.id = :activityId")
+      List<Enrollment> getEnrollmentsByActivityId(Integer activityId);
+      ```
+
+  - Ficheiro `HEPermissionEvaluator.java`:
+    - `ENROLLMENT.MANAGER`: Já usa `enrollment.getVolunteer()` - não muda
+    - Verificar se há referências a `enrollment.getActivity()` - se sim, agora usa o getter de conveniência.
+  - Ficheiro `SpockTest.groovy`:
+    - Alterar `createEnrollment` para nova assinatura (sem activity):
+
+    ```groovy
+    def createEnrollment(volunteer, motivation, shifts) {
+      def enrollmentDto = new EnrollmentDto()
+      enrollmentDto.setMotivation(motivation)
+      def enrollment = new Enrollment(volunteer, shifts, enrollmentDto)
+      enrollmentRepository.save(enrollment)
+      return enrollment
+    }
+    ```
+
+    - Atualizar `deleteAll()` se necessário (provavelmente sem mudança)
+
+  - Testes a atualizar:
+    - `CreateEnrollmentMethodTest.groovy`: Atualizar construtor para `new Enrollment(volunteer, shifts, enrollmentDto)`. Os Mocks dos shifts devem fornecer `getActivity()` que devolve o mock da activity.
+    - `CreateEnrollmentServiceTest.groovy`: Criar shifts na BD antes de criar enrollment. Remover activityId do service call. Passar shiftIds no DTO.
+    - `CreateEnrollmentWebServiceIT.groovy`: Usar `POST /enrollments` em vez de `POST /activities/{id}/enrollments`. Adicionar shiftIds ao DTO.
+    - `CreateParticipationWebServiceIT.groovy`: Ajustar chamada a `createEnrollment` se a assinatura mudou
+    - Quaisquer outros testes que criam enrollments (verificar com grep).
+
 - **Branch:** `istID/15-remove-activity-enrollment`
 
 ---
@@ -273,26 +521,197 @@ _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros pod
 
 - **Issue:** `Associar Shift a Participation`
 - **Descrição:**
-  - Adicionar `Shift` em `Participation`.
-  - Atualizar `ParticipationDto` e `ParticipationService`.
-  - **Testes:** Atualizar testes de criação de participação.
+  - Objetivo: Participation passa a ter referência a Shift (`@ManyToOne`). Manter Activit-Participation (removida na Tarefa 18).
+
+  - Ficheiro `Participation.java`:
+    - Adicionar campo `@ManyToOne` `private Shift shift;`
+    - Alterar construtor para receber Shift: `public Participation(Activity activity, Volunteer volunteer, Shift shift, ParticipationDto participationDto)`
+      - Chamar `setShift(shift)` que faz `this.shift = shift; shift.addParticipation(this);`
+    - Adicionar getters/setters para shift
+    - Nota: Manter `Activity activity` e `Volunteer volunteer` por agora.
+
+  - Ficheiro `Shift.java`:
+    - Adicionar campo (lado do OneToMany):
+      ```java
+      @OneToMany(mappedBy = "shift")
+      private List<Participation> participations = new ArrayList<>();
+      ```
+    - Adicionar: `getParticipations()`, `addParticipation(Participation)`, `removeParticipation(Participation)`, `getNumberOfParticipants()`.
+
+  - Ficheiro `ParticipationDto.java`:
+    - Adicionar campo `Integer shiftId`
+    - No construtor, preencher: `this.shiftId = participation.getShift().getId();`
+    - Adicionar getter/setter
+
+  - Ficheiro `ParticipationService.java`:
+    - Injetar `ShiftRepository`
+    - Nesta fase intermédia, o `createParticipation` pode receber `shiftId` como parâmetro adicional ou via DTO:
+
+      ```java
+      public ParticipationDto createParticipation(Integer activityId, ParticipationDto participationDto)
+      ```
+
+      - Buscar Shift via `shiftRepository.findById(participationDto.getShiftId())`
+      - Passar ao construtor: `new Participation(activity, volunteer, shift, participationDto)`
+
+    - Manter activityId por agora
+
+  - Ficheiro `SpockTest.groovy`:
+    - Alterar `createParticipation`:
+      ```groovy
+      def createParticipation(activity, volunteer, shift, participationDto) {
+        participationDto.volunteerId = volunteer.getId()
+        participationDto.shiftId = shift.getId()
+        def participation = new Participation(activity, volunteer, shift, participationDto)
+        participationRepository.save(participation)
+        return participation
+      }
+      ```
+
+  - Testes a atualizar:
+    - `CreateParticipationMethodTest.groovy`: Adicionar `Shift shift = Mock()` com stubs necessários. Alterar construtor para `new Participation(activity, volunteer, shift, participationDto)`. Verificar `1 * shift.addParticipation(_)` nos blocos `then`
+    - `CreateParticipationServiceTest.groovy`: Criar um Shift na BD antes de criar participation. Passar shiftId no DTO
+    - `CreateParticipationWebServiceIT.groovy`: Criar Shift na BD, passar shiftId no DTO
+    - Qualquer teste que chame `createParticipation` helper
+
 - **Branch:** `istID/16-link-shift-participation`
 
 ### Tarefa 17 (Membro B)
 
 - **Issue:** `Invariante 9 (Shift/Participation): Limite de Participantes`
 - **Descrição:**
-  - Validar se `shift.getParticipations().size()` não excede o limite ao criar nova participação.
-  - **Testes:** Tentar participar em shift cheio.
+  - Objetivo: Validar que o número de participações num Shift não excede o seu participantsLimit.
+
+  - Ficheiro `Participation.java`:
+    - Alterar `numberOfParticipantsLessOrEqualLimit()` para verificar contra o Shift em vez da Activity:
+
+      ```java
+      private void numberOfParticipantsLessOrEqualLimit() {
+        if (this.shift.getParticipations().size() > this.shift.getParticipantsLimit()) {
+            throw new HEException(PARTICIPATION_IS_FULL);
+        }
+      }
+      ```
+
+      Nota: Se a Activity ainda tem a relação nesta fase, podemos remover a verificação contra activity e substituir pela do shift. Alternativamente, manter ambas e na Tarefa 18 remover a da activity.
+
+    - A mensagem de erro pode manter-se `PARTICIPATION_IS_FULL`.
+
+  - **Testes:** Ficheiro `CreateParticipationMethodTest.groovy`:
+    - Stub `shift.getParticipations()` com uma lista de participações
+    - Stub `shift.getParticipantsLimit()` com valor inferior ao número de participações
+    - Verificar que lança `PARTICIPATION_IS_FULL`
+    - Testar fronteira: `participations.size() == limit` (sucesso)
+    - Testar: `participations.size() > limit` (erro)
+
 - **Branch:** `istID/17-shift-invariant-max-participants`
 
 ### Tarefa 18 (Membro A)
 
 - **Issue:** `Remover relação Activity-Participation`
 - **Descrição:**
-  - Remover campo `activity` de `Participation`.
-  - Refatorizar navegação para usar `shift.getActivity()`.
-  - Corrigir testes de regressão.
+  - Objetivo: Participation deixa de ter referência direta à Activity. Navega-se via `shift.getActivity()`.
+
+  - Ficheiro `Participation.java`:
+    - Remover campo `Activity activity` e `@ManyToOne`
+    - Remover `setActivity(Activity)` direto
+    - Adicionar getter de conveniência:
+
+      ```java
+      public Activity getActivity() {
+        return this.shift.getActivity();
+      }
+      ```
+
+    - Alterar construtor (remover parâmetro `Activity activity`): `public Participation(Volunteer volunteer, Shift shift, ParticipationDto participationDto)`.
+    - `delete()`: remover `activity.deleteParticipation(this)`, substituir por `shift.removeParticipation(this)`
+    - `participateOnce()`: Verificar via shift:
+
+      ```java
+      private void participateOnce() {
+        boolean alreadyParticipating = this.shift.getParticipations().stream()
+            .anyMatch(p -> p != this && p.getVolunteer() == this.volunteer);
+        if (alreadyParticipating) {
+            throw new HEException(PARTICIPATION_VOLUNTEER_IS_ALREADY_PARTICIPATING);
+        }
+      }
+      ```
+
+      Nota: `participateOnce` pode precisar de verificar todos os shifts da mesma activity se o invariante for "um voluntário só pode participar uma vez na mesma atividade". Depende da interpretação do enunciado. Na implementação atual verifica por activity; com shifts, considerar: verificar apenas no mesmo shift OU em toda a activity via `shift.getActivity().getShifts().stream().flatMap(...)`. O enunciado diz "Um Enrollment pode ser efetuado para um ou mais turnos da mesma atividade, mas apenas poderá ser selecionado para uma única participação nessa atividade" - verificar em toda a activity.
+
+      ```java
+      private void participateOnce() {
+        boolean alreadyParticipating = this.shift.getActivity().getShifts().stream()
+            .flatMap(s -> s.getParticipations().stream())
+            .anyMatch(p -> p != this && p.getVolunteer() == this.volunteer);
+        if (alreadyParticipating) {
+            throw new HEException(PARTICIPATION_VOLUNTEER_IS_ALREADY_PARTICIPATING);
+        }
+      }
+      ```
+
+      - `acceptanceAfterDeadline()`: usar `getActivity()` (conveniência)
+      - `ratingAfterEnd()`: usar `getActivity()` (conveniência)
+
+  - Ficheiro `Activity.java`:
+    - Remover campo `List<Participation> participations` e `@OneToMany`
+    - Remover `addParticipation()`, `deleteParticipation()`, `setParticipations()`, `getNumberOfParticipatingVolunteers()`
+    - Adicionar helper de conveniência se ainda for necessário:
+
+      ```java
+      public List<Participation> getParticipations() {
+        return this.shifts.stream()
+            .flatMap(s -> s.getParticipations().stream())
+            .toList();
+      }
+
+      public int getNumberOfParticipatingVolunteers() {
+          return getParticipations().size();
+      }
+      ```
+
+  - Ficheiro `ParticipationService.java`:
+    - Alterar `createParticipation`:
+      - Assinatura intermédia: `createParticipation(Integer shiftId, ParticipationDto participationDto)`
+      - Buscar Shift, buscar Volunteer do DTO
+      - `new Participation(volunteer, shift, participationDto)`
+      - Remover activityId do parâmetro
+    - `getParticipationsByActivity`: Navegar via shifts ou usar query com join
+  - Ficheiro `ParticipationController.java`:
+    - Alterar `createParticipation`:
+      ```java
+      @PostMapping("/shifts/{shiftId}/participations")
+      @PreAuthorize("(hasRole('ROLE_MEMBER') and hasPermission(#shiftId, 'SHIFT.MEMBER'))")
+      public ParticipationDto createParticipation(@PathVariable Integer shiftId, @Valid @RequestBody ParticipationDto participationDto)
+      ```
+      Alternativa: Se não houver `SHIFT.MEMBER` no `HEPermissionEvaluator`, pode-se navegar via shift para obter a activity e reutilizar lógica existente, ou adicionar uma nova permission.
+
+  - Ficheiro `ParticipationDto.java`:
+    - O `activityId` passa a ser calculado via `participation.getShift().getActivity().getId()`
+
+  - Ficheiro `ParticipationRepository.java`:
+    - Atualizar query `getParticipationsByActivityId`:
+
+      ```java
+      @Query("SELECT p FROM Participation p WHERE p.shift.activity.id = :activityId")
+      List<Participation> getParticipationsByActivityId(Integer activityId);
+      ```
+
+    - Atualizar `getParticipationsForVolunteerId` se necessário (mantém-se enquanto relação Volunteer-Participation existe)
+
+  - Ficheiro `HEPermissionEvaluator.java`:
+    - `PARTICIPATION.MANAGER`: alterar de `participation.getActivity()` para `participation.getShift().getActivity()` (ou usar o getter de conveniência)
+    - Considerar adicionar `SHIFT.MEMBER` se necessário para o controller
+
+  - Ficheiro `SpockTest.groovy`:
+    - Alterar `createParticipation` para nova assinatura sem activity
+
+  - Testes a atualizar:
+    - Todos os testes de Participation: ajustar construtor
+    - `CreateParticipationMethodTest.groovy`: Remover mock de activity onde era passado ao construtor, passar mock de shift
+    - `CreateParticipationServiceTest.groovy`: Usar shiftId em vez de activityId
+    - `CreateParticipationWebServiceIT.groovy`: Usar `POST /shifts/{shiftId}/participations`
+
 - **Branch:** `istID/18-remove-activity-participation`
 
 ---

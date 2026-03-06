@@ -8,6 +8,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 import spock.lang.Unroll
 
 @DataJpaTest
@@ -93,6 +95,55 @@ class CreateEnrollmentServiceTest extends SpockTest {
             return enrollmentDto
         }
         return null
+    }
+
+    def 'create enrollment with shifts' () {
+        given: "a shift for the activity"
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 1
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def createdShift = shiftService.createShift(activity.id, shiftDto)
+
+        and: "an enrollment dto with shiftIds"
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [createdShift.id]
+
+        when:
+        def result = enrollmentService.createEnrollment(volunteer.id, activity.id, enrollmentDto)
+
+        then:
+        result.motivation == ENROLLMENT_MOTIVATION_1
+        result.shiftIds.size() == 1
+        result.shiftIds.contains(createdShift.id)
+        and:
+        enrollmentRepository.findAll().size() == 1
+        def storedEnrollment = enrollmentRepository.findAll().get(0)
+        storedEnrollment.motivation == ENROLLMENT_MOTIVATION_1
+        storedEnrollment.shifts.size() == 1
+        storedEnrollment.shifts.get(0).id == createdShift.id
+        and: "shift knows about the enrollment"
+        def storedShift = shiftRepository.findById(createdShift.id).get()
+        storedShift.getEnrollments().size() == 1
+        storedShift.getEnrollments().get(0).id == storedEnrollment.id
+    }
+
+    def 'create enrollment with non-existent shift' () {
+        given:
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [222]
+
+        when:
+        enrollmentService.createEnrollment(volunteer.id, activity.id, enrollmentDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.SHIFT_NOT_FOUND
+        and:
+        enrollmentRepository.findAll().size() == 0
     }
 
     @TestConfiguration
