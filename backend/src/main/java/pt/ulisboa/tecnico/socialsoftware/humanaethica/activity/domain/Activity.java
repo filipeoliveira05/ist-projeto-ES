@@ -47,8 +47,6 @@ public class Activity {
     private Institution institution;
     @Column(name = "creation_date")
     private LocalDateTime creationDate;
-    @OneToMany(mappedBy = "activity")
-    private List<Enrollment> enrollments = new ArrayList<>();
 
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "activity", orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Shift> shifts = new ArrayList<>();
@@ -92,10 +90,6 @@ public class Activity {
         setThemes(themes);
 
         verifyInvariants();
-    }
-
-    public void removeEnrollment(Enrollment enrollment) {
-        enrollments.remove(enrollment);
     }
 
 
@@ -168,15 +162,10 @@ public class Activity {
     }
 
     public List<Enrollment> getEnrollments() {
-        return enrollments;
-    }
-
-    public void setEnrollments(List<Enrollment> enrollments) {
-        this.enrollments = enrollments;
-    }
-
-    public void addEnrollment(Enrollment enrollment) {
-        this.enrollments.add(enrollment);
+        return this.shifts.stream()
+                .flatMap(s -> s.getEnrollments().stream())
+                .distinct()
+                .toList();
     }
 
     public List<Shift> getShifts() {

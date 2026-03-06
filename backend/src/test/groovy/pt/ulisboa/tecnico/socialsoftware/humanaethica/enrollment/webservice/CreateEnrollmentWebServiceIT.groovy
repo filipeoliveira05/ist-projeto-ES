@@ -10,6 +10,8 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CreateEnrollmentWebServiceIT extends SpockTest {
@@ -18,6 +20,7 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
 
     def activity
     def enrollmentDto
+    def shift
 
     def setup() {
         deleteAll()
@@ -34,8 +37,16 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 1
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        shift = shiftService.createShift(activity.id, shiftDto)
+
         enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
     }
 
     def 'volunteer create enrollment'() {
@@ -44,7 +55,7 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/activities/' + activity.id + '/enrollments')
+                .uri('/enrollments')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(enrollmentDto)
                 .retrieve()
@@ -70,7 +81,7 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/activities/' + activity.id + '/enrollments')
+                .uri('/enrollments')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(enrollmentDto)
                 .retrieve()
@@ -92,7 +103,7 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/activities/' + activity.id + '/enrollments')
+                .uri('/enrollments')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(enrollmentDto)
                 .retrieve()
@@ -114,7 +125,7 @@ class CreateEnrollmentWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/activities/' + activity.id + '/enrollments')
+                .uri('/enrollments')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(enrollmentDto)
                 .retrieve()

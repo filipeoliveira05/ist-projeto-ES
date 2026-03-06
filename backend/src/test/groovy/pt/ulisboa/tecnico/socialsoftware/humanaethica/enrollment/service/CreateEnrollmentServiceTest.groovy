@@ -18,6 +18,7 @@ class CreateEnrollmentServiceTest extends SpockTest {
     public static final String NO_EXIST = 'noExist'
     def volunteer
     def activity
+    def shift
 
     def setup() {
         def institution = institutionService.getDemoInstitution()
@@ -28,15 +29,23 @@ class CreateEnrollmentServiceTest extends SpockTest {
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
+
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 1
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        shift = shiftService.createShift(activity.id, shiftDto)
     }
 
     def 'create enrollment' () {
         given:
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
 
         when:
-        def result = enrollmentService.createEnrollment(volunteer.id, activity.id, enrollmentDto)
+        def result = enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
 
         then:
         result.motivation == ENROLLMENT_MOTIVATION_1
@@ -44,18 +53,19 @@ class CreateEnrollmentServiceTest extends SpockTest {
         enrollmentRepository.findAll().size() == 1
         def storedEnrollment = enrollmentRepository.findAll().get(0)
         storedEnrollment.motivation == ENROLLMENT_MOTIVATION_1
-        storedEnrollment.activity.id == activity.id
+        storedEnrollment.getActivity().id == activity.id
         storedEnrollment.volunteer.id == volunteer.id
     }
 
     @Unroll
-    def 'invalid arguments: volunteerId=#volunteerId | activityId=#activityId'() {
+    def 'invalid arguments: volunteerId=#volunteerId'() {
         given:
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
 
         when:
-        enrollmentService.createEnrollment(getVolunteerId(volunteerId), getActivityId(activityId), getEnrollmentDto(enrollmentValue,enrollmentDto))
+        enrollmentService.createEnrollment(getVolunteerId(volunteerId), getEnrollmentDto(enrollmentValue, enrollmentDto))
 
         then:
         def error = thrown(HEException)
@@ -64,27 +74,16 @@ class CreateEnrollmentServiceTest extends SpockTest {
         enrollmentRepository.findAll().size() == 0
 
         where:
-        volunteerId | activityId | enrollmentValue || errorMessage
-        null        | EXIST      | EXIST           || ErrorMessage.USER_NOT_FOUND
-        NO_EXIST    | EXIST      | EXIST           || ErrorMessage.USER_NOT_FOUND
-        EXIST       | null       | EXIST           || ErrorMessage.ACTIVITY_NOT_FOUND
-        EXIST       | NO_EXIST   | EXIST           || ErrorMessage.ACTIVITY_NOT_FOUND
-        EXIST       | EXIST      | null            || ErrorMessage.ENROLLMENT_REQUIRES_MOTIVATION
+        volunteerId | enrollmentValue || errorMessage
+        null        | EXIST           || ErrorMessage.USER_NOT_FOUND
+        NO_EXIST    | EXIST           || ErrorMessage.USER_NOT_FOUND
+        EXIST       | null            || ErrorMessage.ENROLLMENT_REQUIRES_MOTIVATION
     }
 
     def getVolunteerId(volunteerId) {
         if (volunteerId == EXIST)
             return volunteer.id
         else if (volunteerId == NO_EXIST)
-            return 222
-        else
-            return null
-    }
-
-    def getActivityId(activityId) {
-        if (activityId == EXIST)
-            return activity.id
-        else if (activityId == NO_EXIST)
             return 222
         else
             return null
@@ -98,34 +97,26 @@ class CreateEnrollmentServiceTest extends SpockTest {
     }
 
     def 'create enrollment with shifts' () {
-        given: "a shift for the activity"
-        def shiftDto = new ShiftDto()
-        shiftDto.participantsLimit = 1
-        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
-        shiftDto.location = SHIFT_LOCATION
-        def createdShift = shiftService.createShift(activity.id, shiftDto)
-
-        and: "an enrollment dto with shiftIds"
+        given: "an enrollment dto with shiftIds"
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
-        enrollmentDto.shiftIds = [createdShift.id]
+        enrollmentDto.shiftIds = [shift.id]
 
         when:
-        def result = enrollmentService.createEnrollment(volunteer.id, activity.id, enrollmentDto)
+        def result = enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
 
         then:
         result.motivation == ENROLLMENT_MOTIVATION_1
         result.shiftIds.size() == 1
-        result.shiftIds.contains(createdShift.id)
+        result.shiftIds.contains(shift.id)
         and:
         enrollmentRepository.findAll().size() == 1
         def storedEnrollment = enrollmentRepository.findAll().get(0)
         storedEnrollment.motivation == ENROLLMENT_MOTIVATION_1
         storedEnrollment.shifts.size() == 1
-        storedEnrollment.shifts.get(0).id == createdShift.id
+        storedEnrollment.shifts.get(0).id == shift.id
         and: "shift knows about the enrollment"
-        def storedShift = shiftRepository.findById(createdShift.id).get()
+        def storedShift = shiftRepository.findById(shift.id).get()
         storedShift.getEnrollments().size() == 1
         storedShift.getEnrollments().get(0).id == storedEnrollment.id
     }
@@ -137,13 +128,32 @@ class CreateEnrollmentServiceTest extends SpockTest {
         enrollmentDto.shiftIds = [222]
 
         when:
-        enrollmentService.createEnrollment(volunteer.id, activity.id, enrollmentDto)
+        enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
 
         then:
         def error = thrown(HEException)
         error.getErrorMessage() == ErrorMessage.SHIFT_NOT_FOUND
         and:
         enrollmentRepository.findAll().size() == 0
+    }
+
+    def 'create enrollment with null shiftIds' () {
+        given:
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+
+        when:
+        def result = enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+
+        then:
+        result.motivation == ENROLLMENT_MOTIVATION_1
+        result.shiftIds.size() == 0
+        result.activityId == null
+        and:
+        enrollmentRepository.findAll().size() == 1
+        def storedEnrollment = enrollmentRepository.findAll().get(0)
+        storedEnrollment.motivation == ENROLLMENT_MOTIVATION_1
+        storedEnrollment.shifts.size() == 0
     }
 
     @TestConfiguration

@@ -11,6 +11,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.theme.domain.Theme
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer
@@ -28,6 +30,7 @@ class DeleteEnrollmentMethodTest extends SpockTest {
     def activity
     def activity2
     def enrollmentTwo
+    def shift1
 
     def setup() {
         theme.getState() >> Theme.State.APPROVED
@@ -46,13 +49,21 @@ class DeleteEnrollmentMethodTest extends SpockTest {
         activityDtoOne.applicationDeadline = DateHandler.toISOString(IN_ONE_DAY)
         activity = new Activity(activityDtoOne, institution, themes)
 
+        and: "shift for the activity"
+        def shiftDto = new ShiftDto()
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS)
+        shiftDto.endTime = DateHandler.toISOString(IN_THREE_DAYS)
+        shiftDto.participantsLimit = 2
+        shiftDto.location = SHIFT_LOCATION
+        shift1 = new Shift(activity, shiftDto)
+
         and: "volunteer"
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
 
         and: "enrollment"
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
-        enrollmentOne = new Enrollment(activity, volunteer, [], enrollmentDto)
+        enrollmentOne = new Enrollment(volunteer, [shift1], enrollmentDto)
     }
 
 
@@ -61,9 +72,9 @@ class DeleteEnrollmentMethodTest extends SpockTest {
         when: "enrollment is deleted"
         enrollmentOne.delete()
 
-        then: "checks if the enrollment was deleted in the activtiy and volunteer"
+        then: "checks if the enrollment was deleted in the volunteer and shifts"
         volunteer.getEnrollments().size() == 0
-        activity.getEnrollments().size() == 0
+        shift1.getEnrollments().size() == 0
 
     }
    
@@ -80,11 +91,19 @@ class DeleteEnrollmentMethodTest extends SpockTest {
         activityDtoTwo.endingDate = DateHandler.toISOString(IN_THREE_DAYS)
         activityDtoTwo.applicationDeadline = DateHandler.toISOString(IN_ONE_DAY)
         activity2 = new Activity(activityDtoTwo, institution, themes)
+
+        and: "shift for activity2"
+        def shiftDto2 = new ShiftDto()
+        shiftDto2.startTime = DateHandler.toISOString(IN_TWO_DAYS)
+        shiftDto2.endTime = DateHandler.toISOString(IN_THREE_DAYS)
+        shiftDto2.participantsLimit = 2
+        shiftDto2.location = SHIFT_LOCATION
+        def shift2 = new Shift(activity2, shiftDto2)
         
         and: "enrollment"
         def enrollmentDtoTwo = new EnrollmentDto()
         enrollmentDtoTwo.motivation = ENROLLMENT_MOTIVATION_1
-        enrollmentTwo = new Enrollment(activity2, volunteer, [], enrollmentDtoTwo)
+        enrollmentTwo = new Enrollment(volunteer, [shift2], enrollmentDtoTwo)
         activity2.setApplicationDeadline(ONE_DAY_AGO)
 
         when:
@@ -93,6 +112,19 @@ class DeleteEnrollmentMethodTest extends SpockTest {
         then:
         def error = thrown(HEException)
         error.getErrorMessage() == ErrorMessage.ENROLLMENT_AFTER_DEADLINE
+    }
+
+    def "delete enrollment with no shifts succeeds"() {
+        given:
+        def noShiftDto = new EnrollmentDto()
+        noShiftDto.motivation = ENROLLMENT_MOTIVATION_1
+        def noShiftEnrollment = new Enrollment(volunteer, [], noShiftDto)
+
+        when:
+        noShiftEnrollment.delete()
+
+        then:
+        !volunteer.getEnrollments().contains(noShiftEnrollment)
     }
    
     

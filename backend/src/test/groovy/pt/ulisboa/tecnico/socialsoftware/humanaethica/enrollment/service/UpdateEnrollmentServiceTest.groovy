@@ -11,6 +11,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.EnrollmentRepos
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer
@@ -24,6 +26,7 @@ class UpdateEnrollmentServiceTest extends SpockTest {
     def enrollment
     def activity
     def volunteer
+    def shift
 
     def setup() {
         def institution = institutionService.getDemoInstitution()
@@ -34,10 +37,20 @@ class UpdateEnrollmentServiceTest extends SpockTest {
         and: "an activity"
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
+
+        and: "a shift for the activity"
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 2
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def createdShift = shiftService.createShift(activity.id, shiftDto)
+        shift = shiftRepository.findById(createdShift.id).get()
+
         and: "a volunteer"
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         and: "an enrollment"
-        enrollment = createEnrollment(activity, volunteer, ENROLLMENT_MOTIVATION_1)
+        enrollment = createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shift])
     }
 
 
@@ -57,7 +70,7 @@ class UpdateEnrollmentServiceTest extends SpockTest {
         def storedEnrollment = enrollmentRepository.findAll().get(0)
         storedEnrollment.motivation == ENROLLMENT_MOTIVATION_2
         storedEnrollment.enrollmentDateTime.isBefore(LocalDateTime.now())
-        storedEnrollment.activity.id == activity.id
+        storedEnrollment.getActivity().id == activity.id
         storedEnrollment.volunteer.id == volunteer.id
     }    
 
@@ -90,6 +103,18 @@ class UpdateEnrollmentServiceTest extends SpockTest {
         else if (enrollmentId == NO_EXIST)
             return 222
         return null
+    }
+
+    def 'update enrollment with null enrollmentDto'() {
+        when:
+        enrollmentService.updateEnrollment(enrollment.id, null)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.ENROLLMENT_REQUIRES_MOTIVATION
+        and: "the enrollment is unchanged"
+        enrollmentRepository.findAll().size() == 1
+        enrollmentRepository.findAll().get(0).motivation == ENROLLMENT_MOTIVATION_1
     }
 
     @TestConfiguration
