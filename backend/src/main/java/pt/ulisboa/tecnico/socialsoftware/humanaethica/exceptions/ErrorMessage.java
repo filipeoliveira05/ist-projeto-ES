@@ -77,6 +77,7 @@ public enum ErrorMessage {
     SHIFT_ACTIVITY_NOT_APPROVED("Shifts can only be added to activities in the APPROVED state"),
     SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED("Total participants limit of shifts exceeds activity limit"),
     SHIFT_REQUIRES_INFORMATION("Information about shift is required"),
+    SHIFT_NOT_FOUND("Shift not found with id %d"),
     ;
 
     public final String label;
