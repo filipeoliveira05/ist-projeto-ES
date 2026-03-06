@@ -78,6 +78,9 @@ public enum ErrorMessage {
     SHIFT_TOTAL_PARTICIPANTS_LIMIT_EXCEEDED("Total participants limit of shifts exceeds activity limit"),
     SHIFT_REQUIRES_INFORMATION("Information about shift is required"),
     SHIFT_NOT_FOUND("Shift not found with id %d"),
+
+    // Enrollment-Shift
+    ENROLLMENT_SHIFTS_DIFFERENT_ACTIVITIES("All shifts in an enrollment must belong to the same activity"),
     ;
 
     public final String label;
