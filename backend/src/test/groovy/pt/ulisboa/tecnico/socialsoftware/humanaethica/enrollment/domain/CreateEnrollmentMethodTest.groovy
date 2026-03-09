@@ -20,12 +20,18 @@ class CreateEnrollmentMethodTest extends SpockTest {
     Volunteer volunteer = Mock()
     Volunteer otherVolunteer = Mock()
     Enrollment otherEnrollment = Mock()
+    Shift shift = Mock()
     def enrolmentDto
 
     def setup() {
         given: "enrolment info"
         enrolmentDto = new EnrollmentDto()
         enrolmentDto.motivation = ENROLLMENT_MOTIVATION_1
+
+        and: "shift provides access to activity"
+        shift.getActivity() >> activity
+        shift.getStartTime() >> IN_ONE_DAY
+        shift.getEndTime() >> IN_TWO_DAYS
     }
 
     def "create enrollment"() {
@@ -35,12 +41,12 @@ class CreateEnrollmentMethodTest extends SpockTest {
         otherEnrollment.getVolunteer() >> otherVolunteer
 
         when:
-        def result = new Enrollment(activity, volunteer, [], enrolmentDto)
+        def result = new Enrollment(volunteer, [shift], enrolmentDto)
 
         then: "checks results"
         result.motivation == ENROLLMENT_MOTIVATION_1
         result.enrollmentDateTime.isBefore(LocalDateTime.now())
-        result.activity == activity
+        result.getActivity() == activity
         result.volunteer == volunteer
         and: "id is not set before persistence"
         result.getId() == null
@@ -48,8 +54,8 @@ class CreateEnrollmentMethodTest extends SpockTest {
         result.setId(1)
         result.getId() == 1
         and: "check that it is added"
-        1 * activity.addEnrollment(_)
         1 * volunteer.addEnrollment(_)
+        1 * shift.addEnrollment(_)
     }
 
     @Unroll
@@ -62,7 +68,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         enrolmentDto.motivation = motivation
 
         when:
-        new Enrollment(activity, volunteer, [], enrolmentDto)
+        new Enrollment(volunteer, [shift], enrolmentDto)
 
         then:
         def error = thrown(HEException)
@@ -84,7 +90,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         enrolmentDto.motivation = ENROLLMENT_MOTIVATION_1
 
         when:
-        new Enrollment(activity, volunteer, [], enrolmentDto)
+        new Enrollment(volunteer, [shift], enrolmentDto)
 
         then:
         def error = thrown(HEException)
@@ -100,7 +106,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         enrolmentDto.motivation = ENROLLMENT_MOTIVATION_1
 
         when:
-        new Enrollment(activity, volunteer, [], enrolmentDto)
+        new Enrollment(volunteer, [shift], enrolmentDto)
 
         then:
         def error = thrown(HEException)
@@ -122,18 +128,17 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getEndTime() >> IN_THREE_DAYS
 
         when:
-        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        def result = new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then: "checks results"
         result.motivation == ENROLLMENT_MOTIVATION_1
         result.enrollmentDateTime.isBefore(LocalDateTime.now())
-        result.activity == activity
+        result.getActivity() == activity
         result.volunteer == volunteer
         result.shifts.size() == 2
         result.shifts.contains(shift1)
         result.shifts.contains(shift2)
         and: "check that it is added"
-        1 * activity.addEnrollment(_)
         1 * volunteer.addEnrollment(_)
         1 * shift1.addEnrollment(_)
         1 * shift2.addEnrollment(_)
@@ -141,12 +146,10 @@ class CreateEnrollmentMethodTest extends SpockTest {
 
     def "create enrollment with no shifts does not violate shifts from same activity invariant"() {
         given:
-        activity.getEnrollments() >> [otherEnrollment]
-        activity.getApplicationDeadline() >> IN_ONE_DAY
         otherEnrollment.getVolunteer() >> otherVolunteer
 
         when:
-        def result = new Enrollment(activity, volunteer, [], enrolmentDto)
+        def result = new Enrollment(volunteer, [], enrolmentDto)
 
         then:
         result.shifts.size() == 0
@@ -164,7 +167,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getActivity() >> otherActivity
 
         when:
-        new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then:
         def error = thrown(HEException)
@@ -186,7 +189,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getEndTime() >> IN_THREE_DAYS
 
         when:
-        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        def result = new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then:
         result.shifts.size() == 2
@@ -210,7 +213,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getEndTime() >> IN_ONE_DAY.plusHours(3)
 
         when:
-        new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then:
         def error = thrown(HEException)
@@ -233,7 +236,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getEndTime() >> IN_THREE_DAYS
 
         when:
-        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        def result = new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then:
         result.shifts.size() == 2
@@ -255,7 +258,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift2.getEndTime() >> IN_ONE_DAY.plusHours(1)
 
         when:
-        def result = new Enrollment(activity, volunteer, [shift1, shift2], enrolmentDto)
+        def result = new Enrollment(volunteer, [shift1, shift2], enrolmentDto)
 
         then:
         result.shifts.size() == 2
@@ -281,7 +284,7 @@ class CreateEnrollmentMethodTest extends SpockTest {
         shift3.getEndTime() >> IN_ONE_DAY.plusHours(5)
 
         when:
-        new Enrollment(activity, volunteer, [shift1, shift2, shift3], enrolmentDto)
+        new Enrollment(volunteer, [shift1, shift2, shift3], enrolmentDto)
 
         then:
         def error = thrown(HEException)
