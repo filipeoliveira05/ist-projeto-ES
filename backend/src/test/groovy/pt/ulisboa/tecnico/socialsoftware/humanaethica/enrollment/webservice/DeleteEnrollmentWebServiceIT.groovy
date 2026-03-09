@@ -14,6 +14,7 @@ import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.client.WebClient
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -41,11 +42,19 @@ class DeleteEnrollmentWebServiceIT extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 2
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def shift = shiftService.createShift(activity.id, shiftDto)
+
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
         enrollmentDto.volunteerId = volunteer.id
+        enrollmentDto.shiftIds = [shift.id]
 
-        enrollmentService.createEnrollment(volunteer.id ,activity.id, enrollmentDto)
+        enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
 
         def storedEnrollment = enrollmentRepository.findAll().get(0)
         enrollmentId = storedEnrollment.id

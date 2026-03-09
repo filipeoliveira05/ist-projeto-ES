@@ -14,6 +14,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.client.WebClient
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GetEnrollmentsByActivityWebServiceIT extends SpockTest {
@@ -31,17 +33,31 @@ class GetEnrollmentsByActivityWebServiceIT extends SpockTest {
 
         def institution = institutionService.getDemoInstitution()
 
-        def activityDto = createActivityDto(ACTIVITY_NAME_1,ACTIVITY_REGION_1,1,ACTIVITY_DESCRIPTION_1,
+        def activityDto = createActivityDto(ACTIVITY_NAME_1,ACTIVITY_REGION_1,2,ACTIVITY_DESCRIPTION_1,
                 IN_ONE_DAY, IN_TWO_DAYS,IN_THREE_DAYS,null)
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 2
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def shift = shiftService.createShift(activity.id, shiftDto)
+
         def volunteerOne = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        and:
-        createEnrollment(activity, volunteerOne, ENROLLMENT_MOTIVATION_1)
-        createEnrollment(activity, volunteerTwo, ENROLLMENT_MOTIVATION_2)
+
+        def enrollmentDtoOne = new EnrollmentDto()
+        enrollmentDtoOne.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDtoOne.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteerOne.id, enrollmentDtoOne)
+
+        def enrollmentDtoTwo = new EnrollmentDto()
+        enrollmentDtoTwo.motivation = ENROLLMENT_MOTIVATION_2
+        enrollmentDtoTwo.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteerTwo.id, enrollmentDtoTwo)
     }
 
     def 'member gets two enrollments'() {

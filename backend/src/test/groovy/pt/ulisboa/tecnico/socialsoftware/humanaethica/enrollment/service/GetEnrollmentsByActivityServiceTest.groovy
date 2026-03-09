@@ -8,12 +8,16 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 
 @DataJpaTest
 class GetEnrollmentsByActivityServiceTest extends SpockTest {
     def activity
     def otherActivity
+    def shift
+    def otherShift
 
     def setup() {
         def institution = institutionService.getDemoInstitution()
@@ -24,9 +28,25 @@ class GetEnrollmentsByActivityServiceTest extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 1
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def createdShift = shiftService.createShift(activity.id, shiftDto)
+        shift = shiftRepository.findById(createdShift.id).get()
+
         activityDto.name = ACTIVITY_NAME_2
         otherActivity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(otherActivity)
+
+        def otherShiftDto = new ShiftDto()
+        otherShiftDto.participantsLimit = 1
+        otherShiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        otherShiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        otherShiftDto.location = SHIFT_LOCATION
+        def createdOtherShift = shiftService.createShift(otherActivity.id, otherShiftDto)
+        otherShift = shiftRepository.findById(createdOtherShift.id).get()
     }
 
     def "get two enrollments of the same activity"() {
@@ -34,8 +54,8 @@ class GetEnrollmentsByActivityServiceTest extends SpockTest {
         def volunteerOne = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         and:
-        createEnrollment(activity, volunteerOne, ENROLLMENT_MOTIVATION_1)
-        createEnrollment(activity, volunteerTwo, ENROLLMENT_MOTIVATION_2)
+        createEnrollment(volunteerOne, ENROLLMENT_MOTIVATION_1, [shift])
+        createEnrollment(volunteerTwo, ENROLLMENT_MOTIVATION_2, [shift])
 
         when:
         def enrollments = enrollmentService.getEnrollmentsByActivity(activity.id)
@@ -50,8 +70,8 @@ class GetEnrollmentsByActivityServiceTest extends SpockTest {
         given:
         def volunteer = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         and:
-        createEnrollment(activity, volunteer, ENROLLMENT_MOTIVATION_1)
-        createEnrollment(otherActivity, volunteer, ENROLLMENT_MOTIVATION_2)
+        createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shift])
+        createEnrollment(volunteer, ENROLLMENT_MOTIVATION_2, [otherShift])
 
         when:
         def enrollments = enrollmentService.getEnrollmentsByActivity(activity.id)

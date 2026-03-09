@@ -270,10 +270,10 @@ class SpockTest extends Specification {
     @Autowired
     EnrollmentRepository enrollmentRepository
 
-    def createEnrollment(activity, volunteer, motivation, shifts = []) {
+    def createEnrollment(volunteer, motivation, shifts) {
         def enrollmentDto = new EnrollmentDto()
         enrollmentDto.setMotivation(motivation)
-        def enrollment = new Enrollment(activity, volunteer, shifts, enrollmentDto)
+        def enrollment = new Enrollment(volunteer, shifts, enrollmentDto)
         enrollmentRepository.save(enrollment)
         return enrollment
     }

@@ -8,6 +8,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer
@@ -24,6 +26,7 @@ class DeleteEnrollmentServiceTest extends SpockTest {
     def enrollment
     def firstEnrollment
     def secondEnrollment
+    def shift
 
     def setup() {
         def institution = institutionService.getDemoInstitution()
@@ -34,10 +37,20 @@ class DeleteEnrollmentServiceTest extends SpockTest {
         
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
+
+        and: "a shift for the activity"
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 2
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def createdShift = shiftService.createShift(activity.id, shiftDto)
+        shift = shiftRepository.findById(createdShift.id).get()
+
         and: "a volunteer"
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         and: "enrollment"
-        enrollment = createEnrollment(activity, volunteer, ENROLLMENT_MOTIVATION_1)
+        enrollment = createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shift])
     }
 
     def 'delete enrollment'() {
@@ -55,7 +68,7 @@ class DeleteEnrollmentServiceTest extends SpockTest {
         
         given:
         def volunteer2 = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        def enrollment2 = createEnrollment(activity, volunteer2, ENROLLMENT_MOTIVATION_2)
+        def enrollment2 = createEnrollment(volunteer2, ENROLLMENT_MOTIVATION_2, [shift])
         enrollmentRepository.save(enrollment2)
         firstEnrollment = enrollmentRepository.findAll().get(0)
         secondEnrollment = enrollmentRepository.findAll().get(1)
@@ -79,7 +92,7 @@ class DeleteEnrollmentServiceTest extends SpockTest {
     def 'two enrollments exist and are both deleted'() {
         given:
         def volunteer2 = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        def enrollment2 = createEnrollment(activity, volunteer2, ENROLLMENT_MOTIVATION_2)
+        def enrollment2 = createEnrollment(volunteer2, ENROLLMENT_MOTIVATION_2, [shift])
         enrollmentRepository.save(enrollment2)
         firstEnrollment = enrollmentRepository.findAll().get(0)
         secondEnrollment = enrollmentRepository.findAll().get(1)

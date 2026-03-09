@@ -123,6 +123,10 @@ public class Shift {
         this.enrollments.add(enrollment);
     }
 
+    public void removeEnrollment(Enrollment enrollment) {
+        this.enrollments.remove(enrollment);
+    }
+
     private void verifyInvariants() {
         activityIsApproved();
         locationIsValid();
