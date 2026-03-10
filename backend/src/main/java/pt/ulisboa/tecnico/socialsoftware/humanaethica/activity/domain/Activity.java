@@ -52,9 +52,6 @@ public class Activity {
     private List<Shift> shifts = new ArrayList<>();
 
     @OneToMany(mappedBy = "activity")
-    private List<Participation> participations = new ArrayList<>();
-
-    @OneToMany(mappedBy = "activity")
     private List<Report> reports = new ArrayList<>();
 
     public Activity() {
@@ -199,23 +196,13 @@ public class Activity {
     public Integer getSuspendedByUserId() {return this.suspendedByUserId;}
 
     public List<Participation> getParticipations() {
-        return participations;
-    }
-
-    public void addParticipation(Participation participation) {
-        this.participations.add(participation);
-    }
-
-    public void deleteParticipation(Participation participation) {
-        this.participations.remove(participation);
+        return this.shifts.stream()
+                .flatMap(s -> s.getParticipations().stream())
+                .toList();
     }
 
     public int getNumberOfParticipatingVolunteers() {
-        return this.participations.size();
-    }
-
-    public void setParticipations(List<Participation> participations) {
-        this.participations = participations;
+        return getParticipations().size();
     }
 
     private void activityCannotBeSuspended() {

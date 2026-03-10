@@ -75,7 +75,7 @@ class UpdateMemberParticipationWebServiceIT extends SpockTest {
         participationDto.volunteerId = volunteer.id
         participationDto.shiftId = shift.id
 
-        participationService.createParticipation(activity.id,participationDto)
+        participationService.createParticipation(shift.id,participationDto)
         participationId = participationRepository.findAll().get(0).getId()
 
     }
@@ -200,7 +200,7 @@ class UpdateMemberParticipationWebServiceIT extends SpockTest {
         participationDto.volunteerId = volunteer.id
         participationDto.shiftId = shift2.id
 
-        participationService.createParticipation(activity2.id, participationDto)
+        participationService.createParticipation(shift2.id, participationDto)
         participationId = participationRepository.findAll().get(0).getId()
 
 

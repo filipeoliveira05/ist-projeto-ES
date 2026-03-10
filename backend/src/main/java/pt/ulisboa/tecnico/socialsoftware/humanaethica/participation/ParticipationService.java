@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.repository.ActivityRepository;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.ACTIVITY_NOT_FOUND;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_NOT_FOUND;
@@ -78,20 +77,17 @@ public class ParticipationService {
 
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ParticipationDto createParticipation(Integer activityId, ParticipationDto participationDto) {
+    public ParticipationDto createParticipation(Integer shiftId, ParticipationDto participationDto) {
         if (participationDto == null) throw  new HEException(PARTICIPATION_REQUIRES_INFORMATION);
 
         if (participationDto.getVolunteerId() == null) throw new HEException(USER_NOT_FOUND);
         Volunteer volunteer = (Volunteer) userRepository.findById(participationDto.getVolunteerId()).orElseThrow(() -> new HEException(USER_NOT_FOUND, participationDto.getVolunteerId()));
 
-        if (activityId == null) throw  new HEException(ACTIVITY_NOT_FOUND);
-        Activity activity = activityRepository.findById(activityId).orElseThrow(() -> new HEException(ACTIVITY_NOT_FOUND, activityId));
+        if (shiftId == null) throw new HEException(SHIFT_NOT_FOUND);
+        Shift shift = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new HEException(SHIFT_NOT_FOUND, shiftId));
 
-        if (participationDto.getShiftId() == null) throw new HEException(SHIFT_NOT_FOUND);
-        Shift shift = shiftRepository.findById(participationDto.getShiftId())
-                .orElseThrow(() -> new HEException(SHIFT_NOT_FOUND, participationDto.getShiftId()));
-
-        Participation participation = new Participation(activity, volunteer, shift, participationDto);
+        Participation participation = new Participation(volunteer, shift, participationDto);
         participationRepository.save(participation);
 
         return new ParticipationDto(participation, User.Role.MEMBER);
