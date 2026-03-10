@@ -164,7 +164,7 @@ public class Participation {
     }
 
     private void numberOfParticipantsLessOrEqualLimit() {
-        if (this.activity.getNumberOfParticipatingVolunteers() > this.activity.getParticipantsNumberLimit()) {
+        if (this.shift.getParticipations().size() > this.shift.getParticipantsLimit()) {
             throw new HEException(PARTICIPATION_IS_FULL);
         }
     }
