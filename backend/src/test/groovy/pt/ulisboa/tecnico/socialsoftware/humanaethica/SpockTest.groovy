@@ -24,6 +24,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institu
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.ParticipationRepository
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.ParticipationService
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.domain.Participation
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.ReportRepository
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.report.ReportService
@@ -284,9 +285,10 @@ class SpockTest extends Specification {
     public static final String MEMBER_REVIEW = "The volunteer did an excellent job."
     public static final String VOLUNTEER_REVIEW = "The activity was fun."
 
-    def createParticipation(activity, volunteer, participationDto ) {
+    def createParticipation(activity, volunteer, shift, participationDto) {
         participationDto.volunteerId = volunteer.getId()
-        def participation = new Participation(activity, volunteer, participationDto)
+        participationDto.shiftId = shift.getId()
+        def participation = new Participation(activity, volunteer, shift, participationDto)
         participationRepository.save(participation)
         return participation
     }

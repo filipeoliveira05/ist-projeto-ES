@@ -6,6 +6,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.BeanConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import spock.lang.Unroll
@@ -19,6 +21,7 @@ class CreateParticipationServiceTest extends SpockTest {
     def volunteer
     def member
     def activity
+    def shift
 
 
 
@@ -32,6 +35,13 @@ class CreateParticipationServiceTest extends SpockTest {
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
+
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 3
+        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.location = SHIFT_LOCATION
+        shift = shiftService.createShift(activity.id, shiftDto)
     }
 
     def 'create participation as member' () {
@@ -40,6 +50,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.memberRating = 5
         participationDto.memberReview = MEMBER_REVIEW
         participationDto.volunteerId = volunteer.id
+        participationDto.shiftId = shift.id
 
         when:
         def result = participationService.createParticipation(activity.id, participationDto)
@@ -47,6 +58,7 @@ class CreateParticipationServiceTest extends SpockTest {
         then:
         result.memberRating == 5
         result.memberReview == MEMBER_REVIEW
+        result.shiftId == shift.id
         and:
         participationRepository.findAll().size() == 1
         def storedParticipation = participationRepository.findAll().get(0)
@@ -55,6 +67,7 @@ class CreateParticipationServiceTest extends SpockTest {
         storedParticipation.acceptanceDate.isBefore(LocalDateTime.now())
         storedParticipation.activity.id == activity.id
         storedParticipation.volunteer.id == volunteer.id
+        storedParticipation.shift.id == shift.id
     }
 
 
@@ -65,6 +78,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.memberRating = 5
         participationDto.memberReview = MEMBER_REVIEW
         participationDto.volunteerId = getVolunteerId(volunteerId)
+        participationDto.shiftId = shift.id
 
         when:
         participationService.createParticipation(getActivityId(activityId), getParticipationDto(participationValue,participationDto))
@@ -91,6 +105,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.volunteerReview = review
         participationDto.volunteerRating = rating
         participationDto.volunteerId = volunteer.id
+        participationDto.shiftId = shift.id
 
         when:
         participationService.createParticipation(activity.id, participationDto)

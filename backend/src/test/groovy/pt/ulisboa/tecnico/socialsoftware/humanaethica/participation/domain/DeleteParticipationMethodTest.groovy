@@ -9,6 +9,8 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.dto.ActivityDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.theme.domain.Theme
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
@@ -22,6 +24,7 @@ class DeleteParticipationMethodTest extends SpockTest {
     Activity otherActivity = Mock()
 
     def activity
+    def shift
     def volunteer
     def participation
     def otherParticipation
@@ -43,6 +46,13 @@ class DeleteParticipationMethodTest extends SpockTest {
         activityDto.endingDate = DateHandler.toISOString(ONE_DAY_AGO)
         activityDto.applicationDeadline = DateHandler.toISOString(LocalDateTime.now().minusDays(3))
         activity = new Activity(activityDto, institution, themes)
+        and: "a shift"
+        def shiftDto = new ShiftDto()
+        shiftDto.location = SHIFT_LOCATION
+        shiftDto.participantsLimit = 2
+        shiftDto.startTime = DateHandler.toISOString(TWO_DAYS_AGO.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(ONE_DAY_AGO.minusHours(1))
+        shift = new Shift(activity, shiftDto)
         and: "a volunteer"
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         and: "a participation"
@@ -52,23 +62,27 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
 
-        participation = new Participation(activity, volunteer, participationDto)
+        participation = new Participation(activity, volunteer, shift, participationDto)
     }
 
     def "delete participation"() {
+        given: "shift has one participant"
+        shift.getNumberOfParticipants() == 1
+
         when: "a participation is deleted"
         participation.delete()
 
         then: "checks results"
         activity.getParticipations().size() == 0
         volunteer.getParticipations().size() == 0
-
+        shift.getParticipations().size() == 0
+        shift.getNumberOfParticipants() == 0
     }
 
     def "delete one of multiple participations in activity"() {
         given: "another participation for the same activity"
         def otherVolunteer = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        otherParticipation = new Participation(activity, otherVolunteer, participationDto)
+        otherParticipation = new Participation(activity, otherVolunteer, shift, participationDto)
 
         when: "one participation is deleted"
         participation.delete()
@@ -91,12 +105,18 @@ class DeleteParticipationMethodTest extends SpockTest {
         activityDto.endingDate = DateHandler.toISOString(ONE_DAY_AGO)
         activityDto.applicationDeadline = DateHandler.toISOString(LocalDateTime.now().minusDays(3))
         def otherActivity = new Activity(activityDto, institution, themes)
+        def otherShiftDto = new ShiftDto()
+        otherShiftDto.location = SHIFT_LOCATION
+        otherShiftDto.participantsLimit = 2
+        otherShiftDto.startTime = DateHandler.toISOString(TWO_DAYS_AGO.plusHours(1))
+        otherShiftDto.endTime = DateHandler.toISOString(ONE_DAY_AGO.minusHours(1))
+        def otherShift = new Shift(otherActivity, otherShiftDto)
         participationDto = new ParticipationDto()
         participationDto.memberRating = 4
         participationDto.memberReview= MEMBER_REVIEW
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
-        otherParticipation = new Participation(otherActivity, volunteer, participationDto)
+        otherParticipation = new Participation(otherActivity, volunteer, otherShift, participationDto)
 
 
         when: "one participation is deleted"

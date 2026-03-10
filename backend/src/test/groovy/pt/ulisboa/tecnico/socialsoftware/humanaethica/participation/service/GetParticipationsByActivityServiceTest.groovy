@@ -9,12 +9,16 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @DataJpaTest
 class GetParticipationsByActivityServiceTest extends SpockTest {
     def activity
     def otherActivity
+    def shift
+    def otherShift
     def participationDto1
     def participationDto2
 
@@ -32,6 +36,14 @@ class GetParticipationsByActivityServiceTest extends SpockTest {
         otherActivity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(otherActivity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 3
+        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.location = SHIFT_LOCATION
+        shift = shiftService.createShift(activity.id, shiftDto)
+        otherShift = shiftService.createShift(otherActivity.id, shiftDto)
+
         participationDto1 = new ParticipationDto()
         participationDto1.memberRating = 1
         participationDto1.memberReview = MEMBER_REVIEW
@@ -46,9 +58,10 @@ class GetParticipationsByActivityServiceTest extends SpockTest {
         given:
         def volunteerOne = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+        def shiftEntity = shiftRepository.findById(shift.id).get()
         and:
-        createParticipation(activity, volunteerOne, participationDto1)
-        createParticipation(activity, volunteerTwo, participationDto2)
+        createParticipation(activity, volunteerOne, shiftEntity, participationDto1)
+        createParticipation(activity, volunteerTwo, shiftEntity, participationDto2)
 
         when:
         def participations = participationService.getParticipationsByActivity(activity.id)
@@ -62,9 +75,11 @@ class GetParticipationsByActivityServiceTest extends SpockTest {
     def "get one participation of an activity"() {
         given:
         def volunteer = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+        def shiftEntity = shiftRepository.findById(shift.id).get()
+        def otherShiftEntity = shiftRepository.findById(otherShift.id).get()
         and:
-        createParticipation(activity, volunteer, participationDto1)
-        createParticipation(otherActivity, volunteer, participationDto1)
+        createParticipation(activity, volunteer, shiftEntity, participationDto1)
+        createParticipation(otherActivity, volunteer, otherShiftEntity, participationDto1)
 
         when:
         def participations = participationService.getParticipationsByActivity(activity.id)

@@ -22,6 +22,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
     private int port
 
     def activity
+    def shift
     def participationDtoMember
     def participationDtoVolunteer
 
@@ -46,7 +47,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
         shiftDto.startTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(1))
         shiftDto.endTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(2))
         shiftDto.location = SHIFT_LOCATION
-        def shift = shiftService.createShift(activity.id, shiftDto)
+        shift = shiftService.createShift(activity.id, shiftDto)
 
         def volunteer = authUserService.loginDemoVolunteerAuth().getUser()
 
@@ -66,11 +67,13 @@ class CreateParticipationWebServiceIT extends SpockTest {
         participationDtoMember.memberRating = 5
         participationDtoMember.memberReview = MEMBER_REVIEW
         participationDtoMember.volunteerId = volunteer.id
+        participationDtoMember.shiftId = shift.id
 
         participationDtoVolunteer = new ParticipationDto()
         participationDtoVolunteer.volunteerRating = 5
         participationDtoVolunteer.volunteerReview = VOLUNTEER_REVIEW
         participationDtoVolunteer.volunteerId = volunteer.id
+        participationDtoVolunteer.shiftId = shift.id
     }
 
     def 'member create participation'() {

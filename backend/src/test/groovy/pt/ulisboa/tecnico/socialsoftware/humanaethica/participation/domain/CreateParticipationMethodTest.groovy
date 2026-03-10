@@ -8,6 +8,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer
 import spock.lang.Unroll
 
@@ -20,6 +21,7 @@ class CreateParticipationMethodTest extends SpockTest {
     Volunteer volunteer = Mock()
     Volunteer otherVolunteer = Mock()
     Participation otherParticipation = Mock()
+    Shift shift = Mock()
     def participationDto
 
     def setup() {
@@ -37,9 +39,10 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
 
         when:
-        def result = new Participation(activity, volunteer, participationDto)
+        def result = new Participation(activity, volunteer, shift, participationDto)
 
         then: "checks results"
         result.memberRating == 5
@@ -47,9 +50,14 @@ class CreateParticipationMethodTest extends SpockTest {
         result.acceptanceDate.isBefore(LocalDateTime.now())
         result.activity == activity
         result.volunteer == volunteer
+        result.shift == shift
+        and: "check setId"
+        result.setId(1)
+        result.getId() == 1
         and: "check that it is added"
         1 * activity.addParticipation(_)
         1 * volunteer.addParticipation(_)
+        1 * shift.addParticipation(_)
     }
 
     def "create participation and violate participate once invariant"() {
@@ -60,9 +68,10 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> volunteer
+        shift.getParticipations() >> []
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -77,11 +86,12 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> IN_TWO_DAYS
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
         and:
         participationDto.memberRating = null
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -98,9 +108,10 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> IN_TWO_DAYS
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -115,9 +126,10 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 1
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -133,11 +145,12 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
         and:
         participationDto.memberRating = rating
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -156,11 +169,12 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
         and:
         participationDto.volunteerRating = rating
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -179,11 +193,12 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
         and:
         participationDto.volunteerReview = review
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -202,11 +217,12 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
         otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipations() >> []
         and:
         participationDto.memberReview = review
 
         when:
-        new Participation(activity, volunteer, participationDto)
+        new Participation(activity, volunteer, shift, participationDto)
 
         then:
         def error = thrown(HEException)

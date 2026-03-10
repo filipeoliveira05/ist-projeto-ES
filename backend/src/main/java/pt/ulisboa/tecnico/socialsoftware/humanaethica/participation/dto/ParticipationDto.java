@@ -8,6 +8,7 @@ public class ParticipationDto {
     private Integer id;
     private Integer activityId;
     private Integer volunteerId;
+    private Integer shiftId;
     private Integer memberRating;
     private Integer volunteerRating;
     private String memberReview;
@@ -22,6 +23,7 @@ public class ParticipationDto {
         this.id = participation.getId();
         this.activityId = participation.getActivity().getId();
         this.volunteerId = participation.getVolunteer().getId();
+        this.shiftId = participation.getShift() != null ? participation.getShift().getId() : null;
         this.acceptanceDate = DateHandler.toISOString(participation.getAcceptanceDate());
 
         if (userRole == User.Role.MEMBER) {
@@ -104,5 +106,13 @@ public class ParticipationDto {
 
     public void setAcceptanceDate(String acceptanceDate) {
         this.acceptanceDate = acceptanceDate;
+    }
+
+    public Integer getShiftId() {
+        return shiftId;
+    }
+
+    public void setShiftId(Integer shiftId) {
+        this.shiftId = shiftId;
     }
 }
