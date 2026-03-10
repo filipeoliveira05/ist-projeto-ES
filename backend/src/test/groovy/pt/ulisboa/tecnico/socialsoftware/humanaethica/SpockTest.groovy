@@ -285,10 +285,10 @@ class SpockTest extends Specification {
     public static final String MEMBER_REVIEW = "The volunteer did an excellent job."
     public static final String VOLUNTEER_REVIEW = "The activity was fun."
 
-    def createParticipation(activity, volunteer, shift, participationDto) {
+    def createParticipation(volunteer, shift, participationDto) {
         participationDto.volunteerId = volunteer.getId()
         participationDto.shiftId = shift.getId()
-        def participation = new Participation(activity, volunteer, shift, participationDto)
+        def participation = new Participation(volunteer, shift, participationDto)
         participationRepository.save(participation)
         return participation
     }

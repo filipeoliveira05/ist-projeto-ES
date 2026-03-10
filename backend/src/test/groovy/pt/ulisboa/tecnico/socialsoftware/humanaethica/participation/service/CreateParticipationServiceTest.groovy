@@ -53,7 +53,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.shiftId = shift.id
 
         when:
-        def result = participationService.createParticipation(activity.id, participationDto)
+        def result = participationService.createParticipation(shift.id, participationDto)
 
         then:
         result.memberRating == 5
@@ -72,7 +72,7 @@ class CreateParticipationServiceTest extends SpockTest {
 
 
     @Unroll
-    def 'invalid arguments: volunteerId=#volunteerId | activityId=#activityId'() {
+    def 'invalid arguments: volunteerId=#volunteerId | shiftId=#shiftId'() {
         given:
         def participationDto = new ParticipationDto()
         participationDto.memberRating = 5
@@ -81,7 +81,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.shiftId = shift.id
 
         when:
-        participationService.createParticipation(getActivityId(activityId), getParticipationDto(participationValue,participationDto))
+        participationService.createParticipation(getShiftId(shiftId), getParticipationDto(participationValue,participationDto))
 
         then:
         def error = thrown(HEException)
@@ -90,11 +90,11 @@ class CreateParticipationServiceTest extends SpockTest {
         participationRepository.findAll().size() == 0
 
         where:
-        volunteerId | activityId | participationValue || errorMessage
+        volunteerId | shiftId    | participationValue || errorMessage
         null        | EXIST      | EXIST              || ErrorMessage.USER_NOT_FOUND
         NO_EXIST    | EXIST      | EXIST              || ErrorMessage.USER_NOT_FOUND
-        EXIST       | null       | EXIST              || ErrorMessage.ACTIVITY_NOT_FOUND
-        EXIST       | NO_EXIST   | EXIST              || ErrorMessage.ACTIVITY_NOT_FOUND
+        EXIST       | null       | EXIST              || ErrorMessage.SHIFT_NOT_FOUND
+        EXIST       | NO_EXIST   | EXIST              || ErrorMessage.SHIFT_NOT_FOUND
         EXIST       | EXIST      | null               || ErrorMessage.PARTICIPATION_REQUIRES_INFORMATION
     }
 
@@ -108,7 +108,7 @@ class CreateParticipationServiceTest extends SpockTest {
         participationDto.shiftId = shift.id
 
         when:
-        participationService.createParticipation(activity.id, participationDto)
+        participationService.createParticipation(shift.id, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -133,10 +133,10 @@ class CreateParticipationServiceTest extends SpockTest {
             return null
     }
 
-    def getActivityId(activityId) {
-        if (activityId == EXIST)
-            return activity.id
-        else if (activityId == NO_EXIST)
+    def getShiftId(shiftId) {
+        if (shiftId == EXIST)
+            return shift.id
+        else if (shiftId == NO_EXIST)
             return 222
         else
             return null

@@ -61,8 +61,8 @@ class GetParticipationsByActivityWebServiceIT extends SpockTest {
         participationDto2.shiftId = shift.id
 
         and:
-        participationService.createParticipation(activity.id, participationDto1)
-        participationService.createParticipation(activity.id, participationDto2)
+        participationService.createParticipation(shift.id, participationDto1)
+        participationService.createParticipation(shift.id, participationDto2)
     }
 
     def 'member gets two participations'() {
