@@ -8,6 +8,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer
 import spock.lang.Unroll
 
@@ -19,6 +20,7 @@ class UpdateVolunteerRatingParticipationMethodTest extends SpockTest {
     Activity activity = Mock()
     Volunteer volunteer = Mock()
     Participation otherParticipation = Mock()
+    Shift shift = Mock()
     def participation
     def participationDto
     def participationDtoUpdated
@@ -32,11 +34,12 @@ class UpdateVolunteerRatingParticipationMethodTest extends SpockTest {
         activity.getApplicationDeadline() >> TWO_DAYS_AGO
         activity.getEndingDate() >> ONE_DAY_AGO
         activity.getParticipantsNumberLimit() >> 3
+        shift.getParticipations() >> []
 
         participationDto = new ParticipationDto()
         participationDto.volunteerRating = 4
         participationDto.volunteerReview = MEMBER_REVIEW
-        participation = new Participation(activity, volunteer, participationDto)
+        participation = new Participation(activity, volunteer, shift, participationDto)
 
         participationDtoUpdated = new ParticipationDto()
     }

@@ -1,15 +1,24 @@
 package pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.domain;
 
-import jakarta.persistence.*;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.ParticipationService;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer;
-
 import java.time.LocalDateTime;
 
-import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_ACCEPTANCE_BEFORE_DEADLINE;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_IS_FULL;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_RATING_BEFORE_END;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_RATING_BETWEEN_ONE_AND_FIVE;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_REVIEW_LENGTH_INVALID;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_VOLUNTEER_IS_ALREADY_PARTICIPATING;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer;
 
 @Entity
 public class Participation {
@@ -23,25 +32,24 @@ public class Participation {
     private String volunteerReview;
     private String memberReview;
 
-
-
     @ManyToOne
     private Activity activity;
     @ManyToOne
     private Volunteer volunteer;
+    @ManyToOne
+    private Shift shift;
 
     public Participation() {}
 
-    public Participation(Activity activity, Volunteer volunteer, ParticipationDto participationDto) {
+    public Participation(Activity activity, Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
         setActivity(activity);
         setVolunteer(volunteer);
+        setShift(shift);
         setAcceptanceDate(LocalDateTime.now());
         setMemberRating(participationDto.getMemberRating());
         setMemberReview(participationDto.getMemberReview());
         setVolunteerRating(participationDto.getVolunteerRating());
         setVolunteerReview(participationDto.getVolunteerReview());
-
-
 
         verifyInvariants();
     }
@@ -61,6 +69,7 @@ public class Participation {
     public void delete(){
         volunteer.deleteParticipation(this);
         activity.deleteParticipation(this);
+        shift.removeParticipation(this);
     }
 
     public Integer getId() {
@@ -70,7 +79,6 @@ public class Participation {
     public void setId(Integer id) {
         this.id = id;
     }
-
 
     public LocalDateTime getAcceptanceDate() {
         return acceptanceDate;
@@ -130,6 +138,15 @@ public class Participation {
         this.volunteer.addParticipation(this);
     }
 
+    public Shift getShift() {
+        return shift;
+    }
+
+    public void setShift(Shift shift) {
+        this.shift = shift;
+        this.shift.addParticipation(this);
+    }
+
     private void verifyInvariants() {
         participateOnce();
         numberOfParticipantsLessOrEqualLimit();
@@ -163,7 +180,6 @@ public class Participation {
             throw new HEException(PARTICIPATION_RATING_BEFORE_END);
         }
     }
-
 
     private void ratingBetweenOneAndFive() {
         if (volunteerRating != null && (volunteerRating < 1 || volunteerRating > 5)) {

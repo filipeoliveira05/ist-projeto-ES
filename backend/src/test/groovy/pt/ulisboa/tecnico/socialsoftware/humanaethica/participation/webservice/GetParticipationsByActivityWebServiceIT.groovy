@@ -13,7 +13,9 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GetParticipationsByActivityWebServiceIT extends SpockTest {
@@ -37,19 +39,30 @@ class GetParticipationsByActivityWebServiceIT extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 3
+        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.location = SHIFT_LOCATION
+        def shift = shiftService.createShift(activity.id, shiftDto)
+
         def volunteerOne = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
 
         def participationDto1 = new ParticipationDto()
         participationDto1.memberRating = 1
         participationDto1.memberReview = MEMBER_REVIEW
+        participationDto1.volunteerId = volunteerOne.id
+        participationDto1.shiftId = shift.id
         def participationDto2 = new ParticipationDto()
         participationDto2.memberRating = 2
         participationDto2.memberReview = MEMBER_REVIEW
+        participationDto2.volunteerId = volunteerTwo.id
+        participationDto2.shiftId = shift.id
 
         and:
-        createParticipation(activity, volunteerOne, participationDto1)
-        createParticipation(activity, volunteerTwo, participationDto2)
+        participationService.createParticipation(activity.id, participationDto1)
+        participationService.createParticipation(activity.id, participationDto2)
     }
 
     def 'member gets two participations'() {

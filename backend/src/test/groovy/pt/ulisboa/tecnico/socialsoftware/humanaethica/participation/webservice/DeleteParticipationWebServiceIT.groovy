@@ -12,7 +12,9 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DeleteParticipationWebServiceIT extends SpockTest {
@@ -40,10 +42,18 @@ class DeleteParticipationWebServiceIT extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 3
+        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.location = SHIFT_LOCATION
+        def shift = shiftService.createShift(activity.id, shiftDto)
+
         def participationDto= new ParticipationDto()
         participationDto.volunteerRating = 5
         participationDto.volunteerReview = VOLUNTEER_REVIEW
         participationDto.volunteerId = volunteer.id
+        participationDto.shiftId = shift.id
 
 
         participationService.createParticipation(activity.id, participationDto)

@@ -13,7 +13,9 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.utils.DateHandler
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class UpdateVolunteerParticipationWebServiceIT extends SpockTest {
@@ -45,6 +47,13 @@ class UpdateVolunteerParticipationWebServiceIT extends SpockTest {
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
+        def shiftDto = new ShiftDto()
+        shiftDto.participantsLimit = 3
+        shiftDto.startTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(2))
+        shiftDto.location = SHIFT_LOCATION
+        def shift = shiftService.createShift(activity.id, shiftDto)
+
         def volunteer = authUserService.loginDemoVolunteerAuth().getUser()
 
         activity.setStartingDate(NOW.minusDays(4))
@@ -58,6 +67,7 @@ class UpdateVolunteerParticipationWebServiceIT extends SpockTest {
         participationDto.volunteerRating = 5
         participationDto.volunteerReview = VOLUNTEER_REVIEW
         participationDto.volunteerId = volunteer.id
+        participationDto.shiftId = shift.id
 
         participationService.createParticipation(activity.id,participationDto)
         participationId = participationRepository.findAll().get(0).getId()
