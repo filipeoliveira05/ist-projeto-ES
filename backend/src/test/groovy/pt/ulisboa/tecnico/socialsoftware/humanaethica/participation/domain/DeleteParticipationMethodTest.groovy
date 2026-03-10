@@ -62,7 +62,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
 
-        participation = new Participation(activity, volunteer, shift, participationDto)
+        participation = new Participation(volunteer, shift, participationDto)
     }
 
     def "delete participation"() {
@@ -74,6 +74,7 @@ class DeleteParticipationMethodTest extends SpockTest {
 
         then: "checks results"
         activity.getParticipations().size() == 0
+        activity.getNumberOfParticipatingVolunteers() == 0
         volunteer.getParticipations().size() == 0
         shift.getParticipations().size() == 0
         shift.getNumberOfParticipants() == 0
@@ -82,13 +83,14 @@ class DeleteParticipationMethodTest extends SpockTest {
     def "delete one of multiple participations in activity"() {
         given: "another participation for the same activity"
         def otherVolunteer = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        otherParticipation = new Participation(activity, otherVolunteer, shift, participationDto)
+        otherParticipation = new Participation(otherVolunteer, shift, participationDto)
 
         when: "one participation is deleted"
         participation.delete()
 
         then: "the other participation remains"
         activity.getParticipations().size() == 1
+        activity.getNumberOfParticipatingVolunteers() == 1
         activity.getParticipations().contains(otherParticipation)
     }
 
@@ -116,7 +118,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.memberReview= MEMBER_REVIEW
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
-        otherParticipation = new Participation(otherActivity, volunteer, otherShift, participationDto)
+        otherParticipation = new Participation(volunteer, otherShift, participationDto)
 
 
         when: "one participation is deleted"

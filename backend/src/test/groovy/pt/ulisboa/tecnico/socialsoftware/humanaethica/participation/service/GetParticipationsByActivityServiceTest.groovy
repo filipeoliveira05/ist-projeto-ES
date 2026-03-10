@@ -60,8 +60,8 @@ class GetParticipationsByActivityServiceTest extends SpockTest {
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def shiftEntity = shiftRepository.findById(shift.id).get()
         and:
-        createParticipation(activity, volunteerOne, shiftEntity, participationDto1)
-        createParticipation(activity, volunteerTwo, shiftEntity, participationDto2)
+        createParticipation(volunteerOne, shiftEntity, participationDto1)
+        createParticipation(volunteerTwo, shiftEntity, participationDto2)
 
         when:
         def participations = participationService.getParticipationsByActivity(activity.id)
@@ -78,8 +78,8 @@ class GetParticipationsByActivityServiceTest extends SpockTest {
         def shiftEntity = shiftRepository.findById(shift.id).get()
         def otherShiftEntity = shiftRepository.findById(otherShift.id).get()
         and:
-        createParticipation(activity, volunteer, shiftEntity, participationDto1)
-        createParticipation(otherActivity, volunteer, otherShiftEntity, participationDto1)
+        createParticipation(volunteer, shiftEntity, participationDto1)
+        createParticipation(volunteer, otherShiftEntity, participationDto1)
 
         when:
         def participations = participationService.getParticipationsByActivity(activity.id)

@@ -33,16 +33,13 @@ public class Participation {
     private String memberReview;
 
     @ManyToOne
-    private Activity activity;
-    @ManyToOne
     private Volunteer volunteer;
     @ManyToOne
     private Shift shift;
 
     public Participation() {}
 
-    public Participation(Activity activity, Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
-        setActivity(activity);
+    public Participation(Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
         setVolunteer(volunteer);
         setShift(shift);
         setAcceptanceDate(LocalDateTime.now());
@@ -68,7 +65,6 @@ public class Participation {
 
     public void delete(){
         volunteer.deleteParticipation(this);
-        activity.deleteParticipation(this);
         shift.removeParticipation(this);
     }
 
@@ -121,12 +117,7 @@ public class Participation {
     }
 
     public Activity getActivity() {
-        return activity;
-    }
-
-    public void setActivity(Activity activity) {
-        this.activity = activity;
-        this.activity.addParticipation(this);
+        return this.shift.getActivity();
     }
 
     public Volunteer getVolunteer() {
@@ -157,8 +148,10 @@ public class Participation {
     }
 
     private void participateOnce() {
-        if (this.activity.getParticipations().stream()
-                .anyMatch(participation -> participation != this && participation.getVolunteer() == this.volunteer)) {
+        boolean alreadyParticipating = this.shift.getActivity().getShifts().stream()
+                .flatMap(s -> s.getParticipations().stream())
+                .anyMatch(p -> p != this && p.getVolunteer() == this.volunteer);
+        if (alreadyParticipating) {
             throw new HEException(PARTICIPATION_VOLUNTEER_IS_ALREADY_PARTICIPATING);
         }
     }
@@ -170,13 +163,13 @@ public class Participation {
     }
 
     private void acceptanceAfterDeadline() {
-        if (this.acceptanceDate.isBefore(this.activity.getApplicationDeadline())) {
+        if (this.acceptanceDate.isBefore(getActivity().getApplicationDeadline())) {
             throw new HEException(PARTICIPATION_ACCEPTANCE_BEFORE_DEADLINE);
         }
     }
 
     private void ratingAfterEnd() {
-        if ((volunteerRating != null || memberRating != null) && LocalDateTime.now().isBefore(activity.getEndingDate())) {
+        if ((volunteerRating != null || memberRating != null) && LocalDateTime.now().isBefore(getActivity().getEndingDate())) {
             throw new HEException(PARTICIPATION_RATING_BEFORE_END);
         }
     }

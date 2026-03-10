@@ -56,7 +56,7 @@ class DeleteParticipationWebServiceIT extends SpockTest {
         participationDto.shiftId = shift.id
 
 
-        participationService.createParticipation(activity.id, participationDto)
+        participationService.createParticipation(shift.id, participationDto)
 
         def storedParticipation = participationRepository.findAll().get(0)
         participationId = storedParticipation.id
