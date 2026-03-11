@@ -23,7 +23,6 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.Particip
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.domain.Shift;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.repository.ShiftRepository;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User;
-import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.Volunteer;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.repository.UserRepository;
 
 @Service
@@ -88,13 +87,12 @@ public class ParticipationService {
         if (enrollmentId == null) throw new HEException(ENROLLMENT_NOT_FOUND);
         Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new HEException(ENROLLMENT_NOT_FOUND, enrollmentId));
-        Volunteer volunteer = enrollment.getVolunteer();
 
         if (shiftId == null) throw new HEException(SHIFT_NOT_FOUND);
         Shift shift = shiftRepository.findById(shiftId)
                 .orElseThrow(() -> new HEException(SHIFT_NOT_FOUND, shiftId));
 
-        Participation participation = new Participation(enrollment, volunteer, shift, participationDto);
+        Participation participation = new Participation(enrollment, shift, participationDto);
         participationRepository.save(participation);
 
         return new ParticipationDto(participation, User.Role.MEMBER);
