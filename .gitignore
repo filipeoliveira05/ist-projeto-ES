@@ -11,3 +11,8 @@ data/access.log
 data/error.log
 
 .vscode/settings.json
+
+plan.md
+enunciado-backend.md
+git-workflow.md
+tree-backend.md
