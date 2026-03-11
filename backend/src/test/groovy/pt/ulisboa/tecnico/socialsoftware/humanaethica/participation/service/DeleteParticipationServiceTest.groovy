@@ -6,6 +6,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.BeanConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
@@ -26,32 +27,44 @@ class DeleteParticipationServiceTest extends SpockTest {
     def participation
     def firstParticipation
     def volunteer
+    def enrollment
     def secondParticipation
 
     def setup() {
         def institution = institutionService.getDemoInstitution()
         def activityDto = createActivityDto(ACTIVITY_NAME_1, ACTIVITY_REGION_1, 3, ACTIVITY_DESCRIPTION_1,
-                TWO_DAYS_AGO, ONE_DAY_AGO, NOW, null)
+                IN_ONE_DAY, IN_TWO_DAYS, IN_THREE_DAYS, null)
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
         def shiftDto = new ShiftDto()
         shiftDto.participantsLimit = 3
-        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_THREE_DAYS.minusHours(1))
         shiftDto.location = SHIFT_LOCATION
         shift = shiftService.createShift(activity.id, shiftDto)
-        def shiftEntity = shiftRepository.findById(shift.id).get()
 
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
 
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
+        enrollment = enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+
+        activity.setApplicationDeadline(TWO_DAYS_AGO)
+        activity.setStartingDate(ONE_DAY_AGO)
+        activity.setEndingDate(NOW)
+        activityRepository.save(activity)
+
+        def shiftEntity = shiftRepository.findById(shift.id).get()
 
         def participationDto = new ParticipationDto()
         participationDto.volunteerRating = 5
         participationDto.volunteerReview = VOLUNTEER_REVIEW
         participationDto.volunteerId = volunteer.id
 
-        participation = createParticipation(volunteer, shiftEntity, participationDto)
+        def enrollmentEntity = enrollmentRepository.findById(enrollment.id).get()
+        participation = createParticipation(enrollmentEntity, volunteer, shiftEntity, participationDto)
 
     }
 
@@ -71,11 +84,20 @@ class DeleteParticipationServiceTest extends SpockTest {
         given:
         def shiftEntity = shiftRepository.findById(shift.id).get()
         def volunteer2 = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+        activity.setApplicationDeadline(IN_ONE_DAY)
+        activityRepository.save(activity)
+        def enrollmentDto2 = new EnrollmentDto()
+        enrollmentDto2.motivation = ENROLLMENT_MOTIVATION_2
+        enrollmentDto2.shiftIds = [shift.id]
+        def enrollment2 = enrollmentService.createEnrollment(volunteer2.id, enrollmentDto2)
+        activity.setApplicationDeadline(TWO_DAYS_AGO)
+        activityRepository.save(activity)
+        def enrollment2Entity = enrollmentRepository.findById(enrollment2.id).get()
         def participationDto2 = new ParticipationDto()
         participationDto2.volunteerRating = 2
         participationDto2.volunteerReview = VOLUNTEER_REVIEW
         participationDto2.volunteerId = volunteer2.id
-        createParticipation(volunteer2, shiftEntity, participationDto2)
+        createParticipation(enrollment2Entity, volunteer2, shiftEntity, participationDto2)
         firstParticipation = participationRepository.findAll().get(0)
         secondParticipation = participationRepository.findAll().get(1)
 
@@ -106,11 +128,20 @@ class DeleteParticipationServiceTest extends SpockTest {
         given:
         def shiftEntity = shiftRepository.findById(shift.id).get()
         def volunteer2 = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+        activity.setApplicationDeadline(IN_ONE_DAY)
+        activityRepository.save(activity)
+        def enrollmentDto2 = new EnrollmentDto()
+        enrollmentDto2.motivation = ENROLLMENT_MOTIVATION_2
+        enrollmentDto2.shiftIds = [shift.id]
+        def enrollment2 = enrollmentService.createEnrollment(volunteer2.id, enrollmentDto2)
+        activity.setApplicationDeadline(TWO_DAYS_AGO)
+        activityRepository.save(activity)
+        def enrollment2Entity = enrollmentRepository.findById(enrollment2.id).get()
         def participationDto2 = new ParticipationDto()
         participationDto2.volunteerRating = 2
         participationDto2.volunteerReview = VOLUNTEER_REVIEW
         participationDto2.volunteerId = volunteer2.id
-        createParticipation(volunteer2, shiftEntity, participationDto2)
+        createParticipation(enrollment2Entity, volunteer2, shiftEntity, participationDto2)
         firstParticipation = participationRepository.findAll().get(0)
         secondParticipation = participationRepository.findAll().get(1)
 

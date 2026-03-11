@@ -26,6 +26,7 @@ class DeleteParticipationMethodTest extends SpockTest {
     def activity
     def shift
     def volunteer
+    def enrollment
     def participation
     def otherParticipation
     def participationDto
@@ -42,19 +43,25 @@ class DeleteParticipationMethodTest extends SpockTest {
         activityDto.region = ACTIVITY_REGION_1
         activityDto.participantsNumberLimit = 2
         activityDto.description = ACTIVITY_DESCRIPTION_1
-        activityDto.startingDate = DateHandler.toISOString(TWO_DAYS_AGO)
-        activityDto.endingDate = DateHandler.toISOString(ONE_DAY_AGO)
-        activityDto.applicationDeadline = DateHandler.toISOString(LocalDateTime.now().minusDays(3))
+        activityDto.startingDate = DateHandler.toISOString(IN_TWO_DAYS)
+        activityDto.endingDate = DateHandler.toISOString(IN_THREE_DAYS)
+        activityDto.applicationDeadline = DateHandler.toISOString(IN_ONE_DAY)
         activity = new Activity(activityDto, institution, themes)
         and: "a shift"
         def shiftDto = new ShiftDto()
         shiftDto.location = SHIFT_LOCATION
         shiftDto.participantsLimit = 2
-        shiftDto.startTime = DateHandler.toISOString(TWO_DAYS_AGO.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(ONE_DAY_AGO.minusHours(1))
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_THREE_DAYS.minusHours(1))
         shift = new Shift(activity, shiftDto)
         and: "a volunteer"
         volunteer = createVolunteer(USER_1_NAME, USER_1_PASSWORD, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+        and: "an enrollment"
+        enrollment = createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shift])
+        and: "move dates to past"
+        activity.setStartingDate(TWO_DAYS_AGO)
+        activity.setEndingDate(ONE_DAY_AGO)
+        activity.setApplicationDeadline(LocalDateTime.now().minusDays(3))
         and: "a participation"
         participationDto = new ParticipationDto()
         participationDto.memberRating = 4
@@ -62,7 +69,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
 
-        participation = new Participation(volunteer, shift, participationDto)
+        participation = new Participation(enrollment, volunteer, shift, participationDto)
     }
 
     def "delete participation"() {
@@ -82,8 +89,11 @@ class DeleteParticipationMethodTest extends SpockTest {
 
     def "delete one of multiple participations in activity"() {
         given: "another participation for the same activity"
+        activity.setApplicationDeadline(IN_ONE_DAY)
         def otherVolunteer = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
-        otherParticipation = new Participation(otherVolunteer, shift, participationDto)
+        def otherEnrollment = createEnrollment(otherVolunteer, ENROLLMENT_MOTIVATION_2, [shift])
+        activity.setApplicationDeadline(LocalDateTime.now().minusDays(3))
+        otherParticipation = new Participation(otherEnrollment, otherVolunteer, shift, participationDto)
 
         when: "one participation is deleted"
         participation.delete()
@@ -103,22 +113,26 @@ class DeleteParticipationMethodTest extends SpockTest {
         activityDto.region = ACTIVITY_REGION_1
         activityDto.participantsNumberLimit = 2
         activityDto.description = ACTIVITY_DESCRIPTION_1
-        activityDto.startingDate = DateHandler.toISOString(TWO_DAYS_AGO)
-        activityDto.endingDate = DateHandler.toISOString(ONE_DAY_AGO)
-        activityDto.applicationDeadline = DateHandler.toISOString(LocalDateTime.now().minusDays(3))
+        activityDto.startingDate = DateHandler.toISOString(IN_TWO_DAYS)
+        activityDto.endingDate = DateHandler.toISOString(IN_THREE_DAYS)
+        activityDto.applicationDeadline = DateHandler.toISOString(IN_ONE_DAY)
         def otherActivity = new Activity(activityDto, institution, themes)
         def otherShiftDto = new ShiftDto()
         otherShiftDto.location = SHIFT_LOCATION
         otherShiftDto.participantsLimit = 2
-        otherShiftDto.startTime = DateHandler.toISOString(TWO_DAYS_AGO.plusHours(1))
-        otherShiftDto.endTime = DateHandler.toISOString(ONE_DAY_AGO.minusHours(1))
+        otherShiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        otherShiftDto.endTime = DateHandler.toISOString(IN_THREE_DAYS.minusHours(1))
         def otherShift = new Shift(otherActivity, otherShiftDto)
+        def otherEnrollment = createEnrollment(volunteer, ENROLLMENT_MOTIVATION_2, [otherShift])
+        otherActivity.setStartingDate(TWO_DAYS_AGO)
+        otherActivity.setEndingDate(ONE_DAY_AGO)
+        otherActivity.setApplicationDeadline(LocalDateTime.now().minusDays(3))
         participationDto = new ParticipationDto()
         participationDto.memberRating = 4
         participationDto.memberReview= MEMBER_REVIEW
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
-        otherParticipation = new Participation(volunteer, otherShift, participationDto)
+        otherParticipation = new Participation(otherEnrollment, volunteer, otherShift, participationDto)
 
 
         when: "one participation is deleted"

@@ -860,53 +860,158 @@ _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros pod
 - **Descrição:**
   - Objetivo: Participation passa a ter referência a Enrollment. Manter Volunteer-Participation (irá ser removida na Tarefa 21).
 
-  - Ficheiro `Participation.java`:
-    - Adicionar campo `@ManyToOne private Enrollment enrollment` (explica o porquê do @ManyToOne tendo em conta que a relação entre Enrollment e Participation é Enrollment (1) —— (0..1) Participation. Não devia ser @OneToOne ou algo similar?);
-    - Alterar construtor para `public Participation(Enrollment enrollment, Volunteer volunteer, Shift shift, ParticipationDto participationDto)`
-      - Chamar `setEnrollment(enrollment)` que faz `this.enrollment = enrollment; enrollment.addParticipation(this);`
-    - Adicionar getter/setter
-
-  - Ficheiro `Enrollment.java`:
-    - Adicionar campo `@OneToMany(mappedBy = "enrollment") private List<Participation> participations = new ArrayList<>();` (explica o porquê do @OneToMany tendo em conta que a relação entre Enrollment e Participation é Enrollment (1) —— (0..1) Participation. Não devia ser @OneToOne ou algo similar?)
-    - Adicionar: `getParticipations()`, `addParticipation(Participation)`, `removeParticipation(Participation)`.
-
-  - Ficheiro `ParticipationDto.java`:
-    - Adicionar campo `Integer enrollmentId`
-    - No construtor: `this.enrollmentId = participation.getEnrollment().getId();`
-    - Getter/setter
-
-  - Ficheiro `ParticipationService.java`:
-    - Injetar `EnrollmentRepository`
-    - Alterar `createParticipation` para a assinatura target `public ParticipationDto createParticipation(Integer shiftId, Integer enrollmentId, ParticipationDto participationDto)`
-      - Buscar Shift e Enrollment do repositório
-      - Buscar Volunteer de `enrollment.getVolunteer()`
-      - `new Participation(enrollment, volunteer, shift, participationDto)`
-    - Nota: Manter Volunteer como parâmetro do construtor por agora
-
-  - Ficheiro `ParticipationController.java`:
-    - Alterar para a assinatura target:
+  - **Ficheiro `Participation.java`** (`participation/domain/`):
+    - Adicionar import de `Enrollment`
+    - Adicionar campo `@OneToOne private Enrollment enrollment`
+      - Nota: Usa-se `@OneToOne` porque o modelo de domínio define a relação como Enrollment (1) — (0..1) Participation. O lado owning (com FK na tabela) fica em Participation. Isto é consistente com as outras relações `@OneToOne` do projeto (User↔AuthUser, User↔UserDocument, Institution↔InstitutionDocument).
+    - Alterar construtor de `Participation(Volunteer volunteer, Shift shift, ParticipationDto participationDto)` para `Participation(Enrollment enrollment, Volunteer volunteer, Shift shift, ParticipationDto participationDto)`
+      - Adicionar `setEnrollment(enrollment)` NO INÍCIO do construtor (antes de `setVolunteer`)
+    - Adicionar setter:
       ```java
-      @PostMapping("/shifts/{shiftId}/enrollments/{enrollmentId}/participations")
-      @PreAuthorize("...")
-      public ParticipationDto createParticipation(@PathVariable Integer shiftId, @PathVariable Integer enrollmentId, @Valid @RequestBody ParticipationDto participationDto)
+      public void setEnrollment(Enrollment enrollment) {
+          this.enrollment = enrollment;
+          enrollment.setParticipation(this);
+      }
+      ```
+    - Adicionar getter: `public Enrollment getEnrollment() { return enrollment; }`
+    - Alterar `delete()`: adicionar `enrollment.setParticipation(null)` (em adição ao `volunteer.deleteParticipation(this)` e `shift.removeParticipation(this)` que já existem)
+    - **Preparação para Tarefa 20**: Na Tarefa 20, `verifyInvariants()` vai chamar `enrollmentContainsShift()`. Por isso, nos testes com mocks, já configurar `enrollment.getShifts() >> [shift]`.
+
+  - **Ficheiro `Enrollment.java`** (`enrollment/domain/`):
+    - Adicionar import de `Participation`
+    - Adicionar campo:
+      ```java
+      @OneToOne(mappedBy = "enrollment")
+      private Participation participation;
+      ```
+    - Adicionar métodos:
+      ```java
+      public Participation getParticipation() { return participation; }
+      public void setParticipation(Participation participation) { this.participation = participation; }
       ```
 
-  - Ficheiro `SpockTest.groovy`:
-    - Alterar `createParticipation`:
+  - **Ficheiro `ParticipationDto.java`** (`participation/dto/`):
+    - Adicionar campo `private Integer enrollmentId`
+    - No construtor `ParticipationDto(Participation, User.Role)`: adicionar `this.enrollmentId = participation.getEnrollment().getId();`
+    - Adicionar getter/setter: `getEnrollmentId()`, `setEnrollmentId(Integer)`
+
+  - **Ficheiro `ParticipationService.java`** (`participation/`):
+    - Adicionar import e injetar `@Autowired EnrollmentRepository enrollmentRepository`
+    - Import de `ENROLLMENT_NOT_FOUND` (já existe em `ErrorMessage.java`)
+    - Alterar `createParticipation` de `(Integer shiftId, ParticipationDto participationDto)` para `(Integer shiftId, Integer enrollmentId, ParticipationDto participationDto)`:
+      ```java
+      // Remover validação de volunteerId do DTO (já não é necessária)
+      // Adicionar validação de enrollmentId:
+      if (enrollmentId == null) throw new HEException(ENROLLMENT_NOT_FOUND);
+      Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
+              .orElseThrow(() -> new HEException(ENROLLMENT_NOT_FOUND, enrollmentId));
+      Volunteer volunteer = enrollment.getVolunteer();
+      // Manter validação de shiftId (já existe)
+      // Criar: new Participation(enrollment, volunteer, shift, participationDto)
+      ```
+
+  - **Ficheiro `ParticipationController.java`** (`participation/`):
+    - Alterar endpoint POST:
+      ```java
+      @PostMapping("/shifts/{shiftId}/enrollments/{enrollmentId}/participations")
+      @PreAuthorize("(hasRole('ROLE_MEMBER') and hasPermission(#shiftId, 'SHIFT.MEMBER'))")
+      public ParticipationDto createParticipation(@PathVariable Integer shiftId, @PathVariable Integer enrollmentId, @Valid @RequestBody ParticipationDto participationDto) {
+          return participationService.createParticipation(shiftId, enrollmentId, participationDto);
+      }
+      ```
+    - Nota: A permissão `SHIFT.MEMBER` continua a ser suficiente (valida que o shift pertence à instituição do membro). Não é necessário adicionar nova permissão.
+
+  #### Ficheiros de teste a modificar (17 ficheiros):
+  - **`SpockTest.groovy`** (base helper):
+    - Alterar `createParticipation` de `(volunteer, shift, participationDto)` para `(enrollment, volunteer, shift, participationDto)`:
       ```groovy
       def createParticipation(enrollment, volunteer, shift, participationDto) {
-        ...
-        def participation = new Participation(enrollment, volunteer, shift, participationDto)
-        ...
+          participationDto.volunteerId = volunteer.getId()
+          participationDto.shiftId = shift.getId()
+          participationDto.enrollmentId = enrollment.getId()
+          def participation = new Participation(enrollment, volunteer, shift, participationDto)
+          participationRepository.save(participation)
+          return participation
       }
       ```
 
-  - Testes a atualizar:
-    - `CreateParticipationMethodTest.groovy`: Adicionar `Enrollment enrollment = Mock()`, alterar construtor.
-    - `CreateParticipationServiceTest.groovy`: Criar enrollment na BD, alterar chamada ao service
-    - `CreateParticipationWebServiceIT.groovy`: Usar novo endpoint com enrollmentId
+  - **Testes de domínio (4 ficheiros)** — usam mocks, constroem `Participation` diretamente:
+    - **`CreateParticipationMethodTest.groovy`**:
+      - Adicionar `Enrollment enrollment = Mock()` nas declarações
+      - Em TODOS os blocos `given:`: adicionar `enrollment.getShifts() >> [shift]` (preparação para Tarefa 20)
+      - Alterar TODAS as chamadas ao construtor de `new Participation(volunteer, shift, participationDto)` para `new Participation(enrollment, volunteer, shift, participationDto)`
+      - No teste de sucesso: adicionar `1 * enrollment.setParticipation(_)` no bloco `then:`
+    - **`DeleteParticipationMethodTest.groovy`**:
+      - No `setup()`: criar enrollment real com `createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shift])`
+      - Alterar construtor de `new Participation(volunteer, shift, participationDto)` para `new Participation(enrollment, volunteer, shift, participationDto)`
+      - Nos testes com segundo participation/activity: criar enrollment para a outra atividade/shift
+    - **`UpdateMemberRatingParticipationMethodTest.groovy`**:
+      - Adicionar `Enrollment enrollment = Mock()` nas declarações
+      - No `setup()`: adicionar `enrollment.getShifts() >> [shift]`
+      - Alterar construtor de `new Participation(volunteer, shift, participationDto)` para `new Participation(enrollment, volunteer, shift, participationDto)`
+    - **`UpdateVolunteerRatingParticipationMethodTest.groovy`**:
+      - Mesmas alterações que UpdateMember (mock enrollment, getShifts, construtor)
 
-- **Branch:** `istID/19-link-enrollment-participation`
+  - **Testes de service (6 ficheiros)** — usam BD real:
+    - **`CreateParticipationServiceTest.groovy`**:
+      - No `setup()`: criar enrollment com `createEnrollment(volunteer, ENROLLMENT_MOTIVATION_1, [shiftEntity])` (onde `shiftEntity = shiftRepository.findById(shift.id).get()`)
+        - ATENÇÃO ao timing: o enrollment precisa ser criado ANTES do deadline da atividade. A atividade atual tem `applicationDeadline = TWO_DAYS_AGO`, logo o enrollment precisa ser criado com datetime antes do deadline. Como `createEnrollment` usa `LocalDateTime.now()`, precisamos ajustar: criar atividade com deadline futuro, criar enrollment, depois mover datas para o passado.
+      - Alterar chamadas de `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+      - Alterar tabela de testes inválidos: substituir `volunteerId` por `enrollmentId`:
+        ```
+        enrollmentId | shiftId    | participationValue || errorMessage
+        null         | EXIST      | EXIST              || ErrorMessage.ENROLLMENT_NOT_FOUND
+        NO_EXIST     | EXIST      | EXIST              || ErrorMessage.ENROLLMENT_NOT_FOUND
+        EXIST        | null       | EXIST              || ErrorMessage.SHIFT_NOT_FOUND
+        EXIST        | NO_EXIST   | EXIST              || ErrorMessage.SHIFT_NOT_FOUND
+        EXIST        | EXIST      | null               || ErrorMessage.PARTICIPATION_REQUIRES_INFORMATION
+        ```
+      - Adicionar helpers `getEnrollmentId(enrollmentId)` análogo ao existente `getVolunteerId()`
+    - **`DeleteParticipationServiceTest.groovy`**:
+      - No `setup()`: criar enrollment antes de usar `createParticipation`. Ajustar timing da atividade (criar com deadline futuro, criar enrollment, mover datas para passado).
+      - Alterar chamadas de `createParticipation(volunteer, shiftEntity, participationDto)` para `createParticipation(enrollment, volunteer, shiftEntity, participationDto)`
+    - **`GetParticipationsByActivityServiceTest.groovy`**:
+      - No `setup()` e nos testes: criar enrollments para os volunteers usados. Ajustar timing.
+      - Alterar chamadas de `createParticipation(volunteerOne, shiftEntity, participationDto1)` para `createParticipation(enrollment1, volunteerOne, shiftEntity, participationDto1)` (e análogo para volunteerTwo)
+    - **`GetVolunteerParticipationsServiceTest.groovy`**:
+      - Criar enrollment no setup. Ajustar timing.
+      - Alterar chamada de `createParticipation(volunteer, shiftEntity, participationDto)` para `createParticipation(enrollment, volunteer, shiftEntity, participationDto)`
+    - **`UpdateMemberRatingParticipationServiceTest.groovy`**:
+      - No `setup()`: criar enrollment. Ajustar timing (atividade já usa `applicationDeadline = TWO_DAYS_AGO`).
+      - Alterar chamada de `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+    - **`UpdateVolunteerRatingParticipationServiceTest.groovy`**:
+      - Mesmas alterações que UpdateMember
+
+  - **Testes WebService IT (6 ficheiros)** — usam REST API e/ou serviço:
+    - **`CreateParticipationWebServiceIT.groovy`**:
+      - O setup já cria enrollment. Capturar `enrollment.id` (via `enrollmentRepository.findAll()` ou similar).
+      - Alterar URI de `'/shifts/' + shift.id + '/participations'` para `'/shifts/' + shift.id + '/enrollments/' + enrollmentId + '/participations'`
+    - **`DeleteParticipationWebServiceIT.groovy`**:
+      - No `setup()`: criar enrollment antes de chamar `participationService.createParticipation`. Ajustar timing da atividade.
+      - Alterar `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+    - **`GetParticipationsByActivityWebServiceIT.groovy`**:
+      - No `setup()`: criar enrollments para volunteerOne e volunteerTwo.
+      - Alterar chamadas de `participationService.createParticipation(shift.id, participationDto1)` para `participationService.createParticipation(shift.id, enrollment1.id, participationDto1)` (e análogo para dto2)
+    - **`GetVolunteerParticipationsWebServiceIT.groovy`**:
+      - No `setup()`: criar enrollment.
+      - Alterar `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+    - **`UpdateMemberParticipationWebServiceIT.groovy`**:
+      - O setup já cria enrollment. Capturar enrollmentId.
+      - Alterar `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+    - **`UpdateVolunteerParticipationWebServiceIT.groovy`**:
+      - No `setup()`: criar enrollment (este IT não cria enrollment ainda). Ajustar timing.
+      - Alterar `participationService.createParticipation(shift.id, participationDto)` para `participationService.createParticipation(shift.id, enrollment.id, participationDto)`
+
+  - **Nota sobre timing nos testes**: Muitos testes criam atividades com `applicationDeadline = TWO_DAYS_AGO`. Para criar enrollment (que valida `enrollBeforeDeadline`), é necessário:
+    1. Criar atividade com deadline FUTURO
+    2. Criar enrollment (antes do deadline)
+    3. Mover `applicationDeadline`, `startingDate`, `endingDate` para o passado
+    4. Criar participation
+       Alguns ITs (Create, UpdateMember, UpdateVolunteer) já usam este padrão. Os restantes precisam de ser adaptados.
+
+  - **Branch:** `ist1110633/19-link-enrollment-participation`
+
+---
 
 ### Tarefa 20 (Membro A): Invariante 10 (Enrollment/Participation): Enrollment contém Shift
 
@@ -914,25 +1019,59 @@ _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros pod
 - **Descrição:**
   - Objetivo: O enrollment associado à participation deve ter o shift da participation na sua lista de shifts.
 
-  - Ficheiro `Participation.java`:
-    - Adicionar método e chamar em `verifyInvariants()`:
+  #### Ficheiros de produção a modificar (2 ficheiros):
+  - **Ficheiro `Participation.java`** (`participation/domain/`):
+    - Adicionar import de `PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT` em `ErrorMessage`
+    - Adicionar método privado:
       ```java
       private void enrollmentContainsShift() {
-        if (!this.enrollment.getShifts().contains(this.shift)) {
-            throw new HEException(PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT);
-        }
+          if (!this.enrollment.getShifts().contains(this.shift)) {
+              throw new HEException(PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT);
+          }
+      }
+      ```
+    - Chamar `enrollmentContainsShift()` em `verifyInvariants()` (após as invariantes existentes)
+
+  - **Ficheiro `ErrorMessage.java`** (`exceptions/`):
+    - Adicionar na secção de Participation (antes do `;` final ou após os enums existentes):
+      ```java
+      PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT("The enrollment must contain the shift of the participation"),
+      ```
+
+  #### Ficheiros de teste a modificar (1 ficheiro):
+  - **`CreateParticipationMethodTest.groovy`**:
+    - **NOTA**: Se na Tarefa 19 já se adicionou `enrollment.getShifts() >> [shift]` a todos os testes existentes (como recomendado), os testes existentes continuam a passar sem alterações adicionais.
+    - Adicionar NOVO teste para violação da invariante 10:
+
+      ```groovy
+      def "create participation and violate enrollment contains shift invariant"() {
+          given:
+          def otherShift = Mock(Shift)
+              enrollment.getShifts() >> [otherShift]  // enrollment NÃO contém o shift da participation
+          shift.getActivity() >> activity
+          activity.getShifts() >> [shift]
+          shift.getParticipations() >> [otherParticipation]
+          activity.getApplicationDeadline() >> TWO_DAYS_AGO
+          activity.getEndingDate() >> ONE_DAY_AGO
+          otherParticipation.getVolunteer() >> otherVolunteer
+          shift.getParticipantsLimit() >> 3
+
+          when:
+          new Participation(enrollment, volunteer, shift, participationDto)
+
+          then:
+          def error = thrown(HEException)
+          error.getErrorMessage() == ErrorMessage.PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT
       }
       ```
 
-  - Ficheiro `ErrorMessage.java`:
-    - Adicionar `PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT("The enrollment must contain the shift of the participation"),`
+    - O caso de sucesso (enrollment contém o shift) já está coberto pelo teste `"member creates a participation"` existente (que já tem `enrollment.getShifts() >> [shift]` desde a Tarefa 19).
 
-  - Testes:
-    - Em `CreateParticipationMethodTest.groovy`:
-      - Mock enrollment com `getShifts()` que não contém o shift da participation (exceção)
-      - Mock enrollment com `getShifts()` que contém o shift (sucesso (já coberto pelo teste de sucesso))
+  - **Nota**: Os restantes testes de domínio (Delete, UpdateMember, UpdateVolunteer) já têm `enrollment.getShifts() >> [shift]` configurado desde a Tarefa 19, logo não necessitam de alterações.
 
-- **Branch:** `istID/20-participation-enrollment-match`
+- **Branch:** `ist1110720/20-participation-enrollment-match`
+
+---
 
 ### Tarefa 21 (Membro A): Remover relação Participation-Volunteer
 
@@ -940,55 +1079,159 @@ _Nota: Como a classe `Shift` já existe na main após a Tarefa 1, os membros pod
 - **Descrição:**
   - Objetivo: Participation já não referencia Volunteer diretamente. O Volunteer é acedido via `enrollment.getVolunteer()`.
 
-  - Ficheiro `Participation.java`:
-    - Remover campo `Volunteer volunteer` e `@ManyToOne`
-    - Remover `setVolunteer(Volunteer)` direto
-    - Adicionar getter de conveniência:
+  #### Ficheiros de produção a modificar (6 ficheiros):
+  - **Ficheiro `Participation.java`** (`participation/domain/`):
+    - Remover campo `@ManyToOne private Volunteer volunteer`
+    - Remover import direto de `Volunteer` se já não for necessário (mas é — usado no getter de conveniência)
+    - Remover `setVolunteer(Volunteer)` (que fazia `this.volunteer = volunteer; volunteer.addParticipation(this);`)
+    - Transformar `getVolunteer()` em getter de conveniência:
       ```java
       public Volunteer getVolunteer() {
         return this.enrollment.getVolunteer();
       }
       ```
-    - Alterar construtor para a assinatura final (remover parâmetro `Volunteer volunteer`): `public Participation(Enrollment enrollment, Shift shift, ParticipationDto participationDto)`
-    - `delete()`: remover `volunteer.deleteParticipation(this)`, substituir por `enrollment.removeParticipation(this)` se necessário
-    - `participateOnce()`: `this.volunteer` → `getVolunteer()`.
-  - Ficheiro `Volunteer.java`:
-    - Remover campo `List<Participation> participations` e `@OneToMany`
-    - Remover `addParticipation()`, `deleteParticipation()`, `getParticipations()`, `setParticipations()`
-    - Se `getParticipations()` for necessário para código externo, navegar via enrollments:
+    - Alterar construtor de `Participation(Enrollment enrollment, Volunteer volunteer, Shift shift, ParticipationDto participationDto)` para `Participation(Enrollment enrollment, Shift shift, ParticipationDto participationDto)`:
+      - Remover `setVolunteer(volunteer)` do construtor
+      - Manter `setEnrollment(enrollment)` e `setShift(shift)`
+    - Alterar `delete()`:
+      - Remover `volunteer.deleteParticipation(this)`
+      - Manter `enrollment.setParticipation(null)` (adicionado na Tarefa 19)
+      - Manter `shift.removeParticipation(this)`
       ```java
-      public List<Participation> getParticipations() {
-        return this.enrollments.stream()
-            .flatMap(e -> e.getParticipations().stream())
-            .toList();
+      public void delete() {
+          enrollment.setParticipation(null);
+          shift.removeParticipation(this);
       }
       ```
-  - Ficheiro `ParticipationDto.java`:
-    - `volunteerId` passa a ser obtido via `participation.getEnrollment().getVolunteer().getId()`
-    - Remover `volunteerId` do DTO como campo de input (já não é necessário; o voluntário é derivado do enrollment). Alternativa: manter como campo de output only.
+    - `participateOnce()`: alterar `this.volunteer` para `getVolunteer()`:
+      ```java
+      private void participateOnce() {
+          boolean alreadyParticipating = this.shift.getActivity().getShifts().stream()
+                  .flatMap(s -> s.getParticipations().stream())
+                  .anyMatch(p -> p != this && p.getVolunteer() == getVolunteer());
+          ...
+      }
+      ```
 
-  - Ficheiro `ParticipationService.java`:
+  - **Ficheiro `Volunteer.java`** (`user/domain/`):
+    - Remover campo `@OneToMany(mappedBy = "volunteer") private List<Participation> participations`
+    - Remover métodos: `setParticipations()`, `addParticipation()`, `deleteParticipation()`
+    - Substituir `getParticipations()` por método de conveniência via enrollments:
+
+      ```java
+      public List<Participation> getParticipations() {
+          return this.enrollments.stream()
+                  .map(Enrollment::getParticipation)
+                  .filter(Objects::nonNull)
+                  .toList();
+      }
+      ```
+
+      - Nota: Este método é usado em `DeleteParticipationMethodTest.groovy` (`volunteer.getParticipations().size()`). Manter para compatibilidade.
+      - Adicionar imports: `java.util.Objects` e `Enrollment` (se não existir)
+
+    - Remover import de `Participation` se `getParticipations()` de conveniência não o referenciar diretamente (mas referencia, logo manter)
+
+  - **Ficheiro `ParticipationDto.java`** (`participation/dto/`):
+    - No construtor: `this.volunteerId` já é obtido via `participation.getVolunteer().getId()`, que agora navega via `enrollment.getVolunteer()`. **Sem alterações necessárias** (o getter de conveniência trata disto transparentemente).
+    - O campo `volunteerId` continua no DTO como output. Já não é usado como input no `createParticipation` (desde a Tarefa 19, o volunteer vem do enrollment).
+
+  - **Ficheiro `ParticipationService.java`** (`participation/`):
     - Alterar `createParticipation`:
-      - Já não precisa de buscar Volunteer separadamente: `enrollment.getVolunteer()` é suficiente
-      - `new Participation(enrollment, shift, participationDto)`
-    - `getVolunteerParticipations`: Navegar via enrollments
+      - Remover obtenção do volunteer (linha `Volunteer volunteer = enrollment.getVolunteer()`)
+      - Alterar construtor de `new Participation(enrollment, volunteer, shift, participationDto)` para `new Participation(enrollment, shift, participationDto)`
+      ```java
+      Participation participation = new Participation(enrollment, shift, participationDto);
+      ```
 
-  - Ficheiro `ParticipationRepository.java`:
-    - Alterar query:
+  - **Ficheiro `ParticipationRepository.java`** (`participation/`):
+    - Alterar query de `getParticipationsForVolunteerId`:
+
       ```java
       @Query("SELECT p FROM Participation p WHERE p.enrollment.volunteer.id = :volunteerId")
       List<Participation> getParticipationsForVolunteerId(Integer volunteerId);
       ```
-  - Ficheiro `HEPermissionEvaluator.java`:
-    - `PARTICIPATION.VOLUNTEER`: alterar de `participation.getVolunteer()` para `participation.getEnrollment().getVolunteer()` (ou usar o getter de conveniência que faz o mesmo)
-  - Ficheiro `EnrollmentDto.java`:
-    - A propriedade `isParticipating` que verificava via participations e volunteer (já que Participation agora pertence a Enrollment diretamente): `this.isParticipating = enrollment.getParticipations() != null && !enrollment.getParticipations().isEmpty();`
-  - Testes a atualizar:
-    - Todos os testes de Participation: remover Volunteer do construtor
-    - `CreateParticipationMethodTest.groovy`: Remover mock Volunteer (o volunteer vem do mock Enrollment). `enrollment.getVolunteer() >> volunteer`
-    - `CreateParticipationServiceTest.groovy`: Ajustar - Volunteer vem do Enrollment
-    - `CreateParticipationWebServiceIT.groovy`: Idem
 
-- **Branch:** `istID/21-remove-participation-volunteer`
+      - Nota: A query `p.volunteer.id` deixa de funcionar porque o campo `volunteer` já não existe na entidade `Participation`.
+
+  - **Ficheiro `HEPermissionEvaluator.java`** (`config/`):
+    - Case `PARTICIPATION.VOLUNTEER`: `participation1.getVolunteer()` continua a funcionar sem alterações graças ao getter de conveniência. **Sem alterações necessárias**.
+
+  - **Ficheiro `EnrollmentDto.java`** (`enrollment/dto/`):
+    - Simplificar cálculo de `isParticipating` no construtor:
+
+      ```java
+      // Antes (navega via shifts → activity → participations e compara volunteer):
+      this.isParticipating = enrollment.getShifts().stream()
+              .flatMap(s -> s.getActivity().getParticipations().stream())
+              .anyMatch(p -> p.getVolunteer().getId().equals(enrollment.getVolunteer().getId()));
+      // Depois (usa a relação direta Enrollment → Participation):
+      this.isParticipating = enrollment.getParticipation() != null;
+      ```
+
+      - Nota: Esta simplificação é possível porque Enrollment agora tem o campo `participation` (adicionado na Tarefa 19). Semanticamente é mais correcto: verifica se ESTE enrollment gerou uma participation, não se o volunteer tem participations em qualquer enrollment da atividade.
+
+  #### Ficheiros de teste a modificar (17 ficheiros):
+  - **`SpockTest.groovy`** (base helper):
+    - Alterar `createParticipation` de `(enrollment, volunteer, shift, participationDto)` para `(enrollment, shift, participationDto)`:
+      ```groovy
+      def createParticipation(enrollment, shift, participationDto) {
+          participationDto.volunteerId = enrollment.getVolunteer().getId()
+          participationDto.shiftId = shift.getId()
+          participationDto.enrollmentId = enrollment.getId()
+          def participation = new Participation(enrollment, shift, participationDto)
+          participationRepository.save(participation)
+          return participation
+      }
+      ```
+
+  - **Testes de domínio (4 ficheiros)** — usam mocks:
+    - **`CreateParticipationMethodTest.groovy`**:
+      - Remover `Volunteer volunteer = Mock()` se já não for necessário (mas é — usado para `enrollment.getVolunteer() >> volunteer`)
+      - Alterar TODAS as chamadas ao construtor de `new Participation(enrollment, volunteer, shift, dto)` para `new Participation(enrollment, shift, dto)`
+      - Adicionar `enrollment.getVolunteer() >> volunteer` em TODOS os blocos `given:` (para que `participateOnce()` funcione)
+      - No teste de sucesso: remover `1 * volunteer.addParticipation(_)` (volunteer já não recebe addParticipation)
+    - **`DeleteParticipationMethodTest.groovy`**:
+      - Alterar construtor de `new Participation(enrollment, volunteer, shift, dto)` para `new Participation(enrollment, shift, dto)`
+      - Onde acede `volunteer.getParticipations()`: este agora navega via enrollments. Os assertions devem continuar a funcionar se o método de conveniência estiver implementado.
+      - No teste `"delete one of multiple participations in volunteer"`: criar segundo enrollment para a segunda atividade.
+    - **`UpdateMemberRatingParticipationMethodTest.groovy`**:
+      - Adicionar `enrollment.getVolunteer() >> volunteer` no setup
+      - Alterar construtor: remover volunteer
+    - **`UpdateVolunteerRatingParticipationMethodTest.groovy`**:
+      - Mesmas alterações que UpdateMember
+
+  - **Testes de service (6 ficheiros)** — usam BD real:
+    - **`CreateParticipationServiceTest.groovy`**:
+      - `participationService.createParticipation(shift.id, enrollment.id, participationDto)` — sem mais alterações significativas (volunteer já vem do enrollment desde Tarefa 19). Remover `participationDto.volunteerId = volunteer.id` se já não for usado pelo service.
+      - Ajustar assertions: `storedParticipation.volunteer.id == volunteer.id` continua a funcionar (getter de conveniência).
+    - **`DeleteParticipationServiceTest.groovy`**:
+      - Alterar `createParticipation(enrollment, volunteer, shiftEntity, participationDto)` para `createParticipation(enrollment, shiftEntity, participationDto)`
+    - **`GetParticipationsByActivityServiceTest.groovy`**:
+      - Alterar chamadas de `createParticipation(enrollment, volunteerX, shiftEntity, dtoX)` para `createParticipation(enrollmentX, shiftEntity, dtoX)`
+    - **`GetVolunteerParticipationsServiceTest.groovy`**:
+      - Alterar `createParticipation(enrollment, volunteer, shiftEntity, participationDto)` para `createParticipation(enrollment, shiftEntity, participationDto)`
+    - **`UpdateMemberRatingParticipationServiceTest.groovy`**:
+      - Sem alterações significativas — chamada ao service não muda (já usa `participationService.createParticipation(shift.id, enrollment.id, dto)`)
+    - **`UpdateVolunteerRatingParticipationServiceTest.groovy`**:
+      - Idem
+
+  - **Testes WebService IT (6 ficheiros)** — usam REST API:
+    - **`CreateParticipationWebServiceIT.groovy`**:
+      - Sem alterações significativas se o controller já está correto desde Tarefa 19.
+    - **`DeleteParticipationWebServiceIT.groovy`**:
+      - Sem alterações significativas (service call no setup já usa enrollment desde Tarefa 19).
+    - **`GetParticipationsByActivityWebServiceIT.groovy`**:
+      - Sem alterações significativas.
+    - **`GetVolunteerParticipationsWebServiceIT.groovy`**:
+      - Sem alterações significativas.
+    - **`UpdateMemberParticipationWebServiceIT.groovy`**:
+      - Sem alterações significativas.
+    - **`UpdateVolunteerParticipationWebServiceIT.groovy`**:
+      - Sem alterações significativas.
+
+  - **Nota**: A maioria das alterações nos ITs já foi feita na Tarefa 19. A Tarefa 21 foca-se principalmente nos ficheiros de produção e nos testes de domínio/service que usam o construtor da `Participation` diretamente ou o helper `createParticipation` do `SpockTest`.
+
+- **Branch:** `ist1110633/21-remove-participation-volunteer`
 
 ---

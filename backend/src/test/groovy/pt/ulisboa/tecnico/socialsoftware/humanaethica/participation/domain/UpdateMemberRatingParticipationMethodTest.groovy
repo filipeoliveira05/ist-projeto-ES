@@ -5,6 +5,7 @@ import org.springframework.boot.test.context.TestConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.BeanConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.domain.Enrollment
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.HEException
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
@@ -18,6 +19,7 @@ import java.time.LocalDateTime
 @DataJpaTest
 class UpdateMemberRatingParticipationMethodTest extends SpockTest {
     Activity activity = Mock()
+    Enrollment enrollment = Mock()
     Volunteer volunteer = Mock()
     Participation otherParticipation = Mock()
     Shift shift = Mock()
@@ -35,11 +37,12 @@ class UpdateMemberRatingParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         otherParticipation.getVolunteer() >> Mock(Volunteer)
         shift.getParticipantsLimit() >> 3
+        enrollment.getShifts() >> [shift]
 
         participationDto = new ParticipationDto()
         participationDto.memberRating = 4
         participationDto.memberReview = VOLUNTEER_REVIEW
-        participation = new Participation(volunteer, shift, participationDto)
+        participation = new Participation(enrollment, volunteer, shift, participationDto)
 
 
         participationDtoUpdated = new ParticipationDto()

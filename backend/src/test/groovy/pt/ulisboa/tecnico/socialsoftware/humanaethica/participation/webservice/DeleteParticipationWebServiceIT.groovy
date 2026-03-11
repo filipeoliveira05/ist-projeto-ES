@@ -11,6 +11,7 @@ import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.auth.domain.AuthUser
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.institution.domain.Institution
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.user.domain.User
@@ -37,17 +38,29 @@ class DeleteParticipationWebServiceIT extends SpockTest {
         volunteer = authUserService.loginDemoVolunteerAuth().getUser()
 
         def activityDto = createActivityDto(ACTIVITY_NAME_1, ACTIVITY_REGION_1, 3, ACTIVITY_DESCRIPTION_1,
-                TWO_DAYS_AGO, ONE_DAY_AGO, NOW, null)
+                NOW.plusDays(1), NOW.plusDays(2), NOW.plusDays(3), null)
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
         def shiftDto = new ShiftDto()
         shiftDto.participantsLimit = 3
-        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.startTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(2))
         shiftDto.location = SHIFT_LOCATION
         def shift = shiftService.createShift(activity.id, shiftDto)
+
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.volunteerId = volunteer.getId()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+        def enrollmentId = enrollmentRepository.findAll().get(0).getId()
+
+        activity.setStartingDate(NOW.minusDays(4))
+        activity.setEndingDate(NOW.minusDays(3))
+        activity.setApplicationDeadline(NOW.minusDays(5))
+        activityRepository.save(activity)
 
         def participationDto= new ParticipationDto()
         participationDto.volunteerRating = 5
@@ -55,8 +68,7 @@ class DeleteParticipationWebServiceIT extends SpockTest {
         participationDto.volunteerId = volunteer.id
         participationDto.shiftId = shift.id
 
-
-        participationService.createParticipation(shift.id, participationDto)
+        participationService.createParticipation(shift.id, enrollmentId, participationDto)
 
         def storedParticipation = participationRepository.findAll().get(0)
         participationId = storedParticipation.id

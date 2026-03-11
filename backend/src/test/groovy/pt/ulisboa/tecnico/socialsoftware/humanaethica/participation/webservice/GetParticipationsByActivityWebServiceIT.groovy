@@ -34,20 +34,41 @@ class GetParticipationsByActivityWebServiceIT extends SpockTest {
         def institution = institutionService.getDemoInstitution()
 
         def activityDto = createActivityDto(ACTIVITY_NAME_1,ACTIVITY_REGION_1,3,ACTIVITY_DESCRIPTION_1,
-                TWO_DAYS_AGO, ONE_DAY_AGO, NOW,null)
+                NOW.plusDays(1), NOW.plusDays(2), NOW.plusDays(3),null)
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
         def shiftDto = new ShiftDto()
         shiftDto.participantsLimit = 3
-        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.startTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(NOW.plusDays(2).plusHours(2))
         shiftDto.location = SHIFT_LOCATION
         def shift = shiftService.createShift(activity.id, shiftDto)
 
         def volunteerOne = createVolunteer(USER_1_NAME, USER_1_USERNAME, USER_1_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def volunteerTwo = createVolunteer(USER_2_NAME, USER_2_USERNAME, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
+
+        def enrollmentDto1 = new EnrollmentDto()
+        enrollmentDto1.volunteerId = volunteerOne.getId()
+        enrollmentDto1.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto1.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteerOne.id, enrollmentDto1)
+
+        def enrollmentDto2 = new EnrollmentDto()
+        enrollmentDto2.volunteerId = volunteerTwo.getId()
+        enrollmentDto2.motivation = ENROLLMENT_MOTIVATION_2
+        enrollmentDto2.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteerTwo.id, enrollmentDto2)
+
+        def enrollments = enrollmentRepository.findAll()
+        def enrollmentId1 = enrollments.get(0).getId()
+        def enrollmentId2 = enrollments.get(1).getId()
+
+        activity.setStartingDate(NOW.minusDays(4))
+        activity.setEndingDate(NOW.minusDays(3))
+        activity.setApplicationDeadline(NOW.minusDays(5))
+        activityRepository.save(activity)
 
         def participationDto1 = new ParticipationDto()
         participationDto1.memberRating = 1
@@ -61,8 +82,8 @@ class GetParticipationsByActivityWebServiceIT extends SpockTest {
         participationDto2.shiftId = shift.id
 
         and:
-        participationService.createParticipation(shift.id, participationDto1)
-        participationService.createParticipation(shift.id, participationDto2)
+        participationService.createParticipation(shift.id, enrollmentId1, participationDto1)
+        participationService.createParticipation(shift.id, enrollmentId2, participationDto2)
     }
 
     def 'member gets two participations'() {
