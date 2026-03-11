@@ -57,7 +57,7 @@ class GetVolunteerParticipationsServiceTest extends SpockTest {
         def participationDto = new ParticipationDto()
         participationDto.memberRating = 5
         participationDto.memberReview = MEMBER_REVIEW
-        createParticipation(enrollmentEntity, volunteer, shiftEntity, participationDto)
+        createParticipation(enrollmentEntity, shiftEntity, participationDto)
 
         when:
         def participations = participationService.getVolunteerParticipations(volunteer.id)

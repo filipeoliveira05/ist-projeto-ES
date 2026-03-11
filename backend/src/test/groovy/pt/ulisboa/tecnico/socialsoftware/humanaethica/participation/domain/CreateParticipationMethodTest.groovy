@@ -43,9 +43,10 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        def result = new Participation(enrollment, volunteer, shift, participationDto)
+        def result = new Participation(enrollment, shift, participationDto)
 
         then: "checks results"
         result.memberRating == 5
@@ -59,7 +60,6 @@ class CreateParticipationMethodTest extends SpockTest {
         result.getId() == 1
         and: "check that it is added"
         1 * enrollment.setParticipation(_)
-        1 * volunteer.addParticipation(_)
         1 * shift.addParticipation(_)
         and: "check setEnrollment"
         result.setEnrollment(enrollment)
@@ -76,9 +76,10 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> volunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -95,11 +96,12 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
         and:
         participationDto.memberRating = null
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -118,9 +120,10 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -137,9 +140,10 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 1
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -157,11 +161,12 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
         and:
         participationDto.memberRating = rating
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -182,11 +187,12 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
         and:
         participationDto.volunteerRating = rating
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -207,11 +213,12 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
         and:
         participationDto.volunteerReview = review
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -232,11 +239,12 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
         and:
         participationDto.memberReview = review
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
@@ -256,9 +264,10 @@ class CreateParticipationMethodTest extends SpockTest {
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 2
         enrollment.getShifts() >> [shift]
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        def result = new Participation(enrollment, volunteer, shift, participationDto)
+        def result = new Participation(enrollment, shift, participationDto)
 
         then: "participation is created successfully because size (2) == limit (2) and invariant uses >"
         result.volunteer == volunteer
@@ -276,9 +285,10 @@ class CreateParticipationMethodTest extends SpockTest {
         activity.getEndingDate() >> ONE_DAY_AGO
         otherParticipation.getVolunteer() >> otherVolunteer
         shift.getParticipantsLimit() >> 3
+        enrollment.getVolunteer() >> volunteer
 
         when:
-        new Participation(enrollment, volunteer, shift, participationDto)
+        new Participation(enrollment, shift, participationDto)
 
         then:
         def error = thrown(HEException)
