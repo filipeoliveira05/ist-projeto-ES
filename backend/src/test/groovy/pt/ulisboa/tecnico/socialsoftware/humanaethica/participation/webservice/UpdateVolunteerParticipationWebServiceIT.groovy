@@ -56,6 +56,13 @@ class UpdateVolunteerParticipationWebServiceIT extends SpockTest {
 
         def volunteer = authUserService.loginDemoVolunteerAuth().getUser()
 
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.volunteerId = volunteer.getId()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
+        enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+        def enrollmentId = enrollmentRepository.findAll().get(0).getId()
+
         activity.setStartingDate(NOW.minusDays(4))
         activity.setEndingDate(NOW.minusDays(3))
         activity.setApplicationDeadline(NOW.minusDays(5))
@@ -69,7 +76,7 @@ class UpdateVolunteerParticipationWebServiceIT extends SpockTest {
         participationDto.volunteerId = volunteer.id
         participationDto.shiftId = shift.id
 
-        participationService.createParticipation(shift.id,participationDto)
+        participationService.createParticipation(shift.id, enrollmentId, participationDto)
         participationId = participationRepository.findAll().get(0).getId()
     }
 
