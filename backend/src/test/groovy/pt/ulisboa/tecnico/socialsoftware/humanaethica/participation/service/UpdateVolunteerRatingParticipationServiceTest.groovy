@@ -5,6 +5,7 @@ import org.springframework.boot.test.context.TestConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.BeanConfiguration
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.SpockTest
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.dto.EnrollmentDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.participation.dto.ParticipationDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.shift.dto.ShiftDto
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage
@@ -25,6 +26,7 @@ class UpdateVolunteerRatingParticipationServiceTest extends SpockTest {
     def participation
     def volunteer
     def member
+    def enrollment
 
 
     def setup() {
@@ -33,24 +35,34 @@ class UpdateVolunteerRatingParticipationServiceTest extends SpockTest {
         member = authUserService.loginDemoMemberAuth().getUser()
 
         def activityDto = createActivityDto(ACTIVITY_NAME_1,ACTIVITY_REGION_1,3,ACTIVITY_DESCRIPTION_1,
-                TWO_DAYS_AGO, ONE_DAY_AGO, NOW,null)
+                IN_ONE_DAY, IN_TWO_DAYS, IN_THREE_DAYS,null)
 
         activity = new Activity(activityDto, institution, new ArrayList<>())
         activityRepository.save(activity)
 
         def shiftDto = new ShiftDto()
         shiftDto.participantsLimit = 3
-        shiftDto.startTime = DateHandler.toISOString(ONE_DAY_AGO.plusHours(1))
-        shiftDto.endTime = DateHandler.toISOString(NOW.minusHours(1))
+        shiftDto.startTime = DateHandler.toISOString(IN_TWO_DAYS.plusHours(1))
+        shiftDto.endTime = DateHandler.toISOString(IN_THREE_DAYS.minusHours(1))
         shiftDto.location = SHIFT_LOCATION
         def shift = shiftService.createShift(activity.id, shiftDto)
+
+        def enrollmentDto = new EnrollmentDto()
+        enrollmentDto.motivation = ENROLLMENT_MOTIVATION_1
+        enrollmentDto.shiftIds = [shift.id]
+        enrollment = enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+
+        activity.setApplicationDeadline(TWO_DAYS_AGO)
+        activity.setStartingDate(ONE_DAY_AGO)
+        activity.setEndingDate(NOW)
+        activityRepository.save(activity)
 
         def participationDto = new ParticipationDto()
         participationDto.memberRating = 5
         participationDto.memberReview = MEMBER_REVIEW
         participationDto.volunteerId = volunteer.getId()
         participationDto.shiftId = shift.id
-        participation = participationService.createParticipation(shift.id, participationDto)
+        participation = participationService.createParticipation(shift.id, enrollment.id, participationDto)
     }
 
     def 'volunteer updates a participation' () {

@@ -8,7 +8,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
+import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.domain.Enrollment;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_ACCEPTANCE_BEFORE_DEADLINE;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_IS_FULL;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_RATING_BEFORE_END;
@@ -32,6 +34,8 @@ public class Participation {
     private String volunteerReview;
     private String memberReview;
 
+    @OneToOne
+    private Enrollment enrollment;
     @ManyToOne
     private Volunteer volunteer;
     @ManyToOne
@@ -39,7 +43,8 @@ public class Participation {
 
     public Participation() {}
 
-    public Participation(Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
+    public Participation(Enrollment enrollment, Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
+        this.enrollment = enrollment;
         setVolunteer(volunteer);
         setShift(shift);
         setAcceptanceDate(LocalDateTime.now());
@@ -49,6 +54,8 @@ public class Participation {
         setVolunteerReview(participationDto.getVolunteerReview());
 
         verifyInvariants();
+
+        enrollment.setParticipation(this);
     }
 
     public void memberRating(ParticipationDto participationDto){
@@ -64,6 +71,7 @@ public class Participation {
     }
 
     public void delete(){
+        enrollment.setParticipation(null);
         volunteer.deleteParticipation(this);
         shift.removeParticipation(this);
     }
@@ -118,6 +126,15 @@ public class Participation {
 
     public Activity getActivity() {
         return this.shift.getActivity();
+    }
+
+    public Enrollment getEnrollment() {
+        return enrollment;
+    }
+
+    public void setEnrollment(Enrollment enrollment) {
+        this.enrollment = enrollment;
+        enrollment.setParticipation(this);
     }
 
     public Volunteer getVolunteer() {

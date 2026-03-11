@@ -23,6 +23,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
 
     def activity
     def shift
+    def enrollmentId
     def participationDtoMember
     def participationDtoVolunteer
 
@@ -57,6 +58,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
         enrollmentDto.shiftIds = [shift.id]
 
         enrollmentService.createEnrollment(volunteer.id, enrollmentDto)
+        enrollmentId = enrollmentRepository.findAll().get(0).getId()
 
         activity.setStartingDate(NOW.minusDays(4))
         activity.setEndingDate(NOW.minusDays(3))
@@ -82,7 +84,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/shifts/' + shift.id + '/participations')
+                .uri('/shifts/' + shift.id + '/enrollments/' + enrollmentId + '/participations')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(participationDtoMember)
                 .retrieve()
@@ -111,7 +113,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/shifts/' + shift.id + '/participations')
+                .uri('/shifts/' + shift.id + '/enrollments/' + enrollmentId + '/participations')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(participationDtoMember)
                 .retrieve()
@@ -133,7 +135,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/shifts/' + shift.id + '/participations')
+                .uri('/shifts/' + shift.id + '/enrollments/' + enrollmentId + '/participations')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(participationDtoMember)
                 .retrieve()
@@ -155,7 +157,7 @@ class CreateParticipationWebServiceIT extends SpockTest {
 
         when:
         def response = webClient.post()
-                .uri('/shifts/' + shift.id + '/participations')
+                .uri('/shifts/' + shift.id + '/enrollments/' + enrollmentId + '/participations')
                 .headers(httpHeaders -> httpHeaders.putAll(headers))
                 .bodyValue(participationDtoMember)
                 .retrieve()
