@@ -38,15 +38,12 @@ public class Participation {
     @OneToOne
     private Enrollment enrollment;
     @ManyToOne
-    private Volunteer volunteer;
-    @ManyToOne
     private Shift shift;
 
     public Participation() {}
 
-    public Participation(Enrollment enrollment, Volunteer volunteer, Shift shift, ParticipationDto participationDto) {
+    public Participation(Enrollment enrollment, Shift shift, ParticipationDto participationDto) {
         this.enrollment = enrollment;
-        setVolunteer(volunteer);
         setShift(shift);
         setAcceptanceDate(LocalDateTime.now());
         setMemberRating(participationDto.getMemberRating());
@@ -73,7 +70,6 @@ public class Participation {
 
     public void delete(){
         enrollment.setParticipation(null);
-        volunteer.deleteParticipation(this);
         shift.removeParticipation(this);
     }
 
@@ -139,12 +135,7 @@ public class Participation {
     }
 
     public Volunteer getVolunteer() {
-        return volunteer;
-    }
-
-    public void setVolunteer(Volunteer volunteer) {
-        this.volunteer = volunteer;
-        this.volunteer.addParticipation(this);
+        return this.enrollment.getVolunteer();
     }
 
     public Shift getShift() {
@@ -169,7 +160,7 @@ public class Participation {
     private void participateOnce() {
         boolean alreadyParticipating = this.shift.getActivity().getShifts().stream()
                 .flatMap(s -> s.getParticipations().stream())
-                .anyMatch(p -> p != this && p.getVolunteer() == this.volunteer);
+                .anyMatch(p -> p != this && p.getVolunteer() == getVolunteer());
         if (alreadyParticipating) {
             throw new HEException(PARTICIPATION_VOLUNTEER_IS_ALREADY_PARTICIPATING);
         }

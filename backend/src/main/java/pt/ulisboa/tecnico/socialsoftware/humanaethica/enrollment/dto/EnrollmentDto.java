@@ -26,9 +26,7 @@ public class EnrollmentDto {
         this.volunteerName = enrollment.getVolunteer().getName();
         this.motivation = enrollment.getMotivation();
         this.enrollmentDateTime = DateHandler.toISOString(enrollment.getEnrollmentDateTime());
-        this.isParticipating = enrollment.getShifts().stream()
-                .flatMap(s -> s.getActivity().getParticipations().stream())
-                .anyMatch(p -> p.getVolunteer().getId().equals(enrollment.getVolunteer().getId()));
+        this.isParticipating = enrollment.getParticipation() != null;
         this.shiftIds = enrollment.getShifts().stream().map(Shift::getId).toList();
     }
 

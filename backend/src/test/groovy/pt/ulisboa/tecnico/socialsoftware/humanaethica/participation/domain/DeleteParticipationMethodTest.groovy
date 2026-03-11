@@ -69,7 +69,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
 
-        participation = new Participation(enrollment, volunteer, shift, participationDto)
+        participation = new Participation(enrollment, shift, participationDto)
     }
 
     def "delete participation"() {
@@ -85,6 +85,9 @@ class DeleteParticipationMethodTest extends SpockTest {
         volunteer.getParticipations().size() == 0
         shift.getParticipations().size() == 0
         shift.getNumberOfParticipants() == 0
+        and: "check setEnrollments"
+        volunteer.setEnrollments(volunteer.getEnrollments())
+        volunteer.getEnrollments().size() == 1
     }
 
     def "delete one of multiple participations in activity"() {
@@ -93,7 +96,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         def otherVolunteer = createVolunteer(USER_2_NAME, USER_2_PASSWORD, USER_2_EMAIL, AuthUser.Type.NORMAL, User.State.APPROVED)
         def otherEnrollment = createEnrollment(otherVolunteer, ENROLLMENT_MOTIVATION_2, [shift])
         activity.setApplicationDeadline(LocalDateTime.now().minusDays(3))
-        otherParticipation = new Participation(otherEnrollment, otherVolunteer, shift, participationDto)
+        otherParticipation = new Participation(otherEnrollment, shift, participationDto)
 
         when: "one participation is deleted"
         participation.delete()
@@ -132,7 +135,7 @@ class DeleteParticipationMethodTest extends SpockTest {
         participationDto.memberReview= MEMBER_REVIEW
         participationDto.volunteerRating= 5
         participationDto.volunteerReview= VOLUNTEER_REVIEW
-        otherParticipation = new Participation(otherEnrollment, volunteer, otherShift, participationDto)
+        otherParticipation = new Participation(otherEnrollment, otherShift, participationDto)
 
 
         when: "one participation is deleted"

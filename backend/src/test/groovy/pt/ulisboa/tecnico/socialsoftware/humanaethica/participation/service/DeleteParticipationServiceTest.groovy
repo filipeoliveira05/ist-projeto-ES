@@ -64,7 +64,7 @@ class DeleteParticipationServiceTest extends SpockTest {
         participationDto.volunteerId = volunteer.id
 
         def enrollmentEntity = enrollmentRepository.findById(enrollment.id).get()
-        participation = createParticipation(enrollmentEntity, volunteer, shiftEntity, participationDto)
+        participation = createParticipation(enrollmentEntity, shiftEntity, participationDto)
 
     }
 
@@ -97,7 +97,7 @@ class DeleteParticipationServiceTest extends SpockTest {
         participationDto2.volunteerRating = 2
         participationDto2.volunteerReview = VOLUNTEER_REVIEW
         participationDto2.volunteerId = volunteer2.id
-        createParticipation(enrollment2Entity, volunteer2, shiftEntity, participationDto2)
+        createParticipation(enrollment2Entity, shiftEntity, participationDto2)
         firstParticipation = participationRepository.findAll().get(0)
         secondParticipation = participationRepository.findAll().get(1)
 
@@ -141,7 +141,7 @@ class DeleteParticipationServiceTest extends SpockTest {
         participationDto2.volunteerRating = 2
         participationDto2.volunteerReview = VOLUNTEER_REVIEW
         participationDto2.volunteerId = volunteer2.id
-        createParticipation(enrollment2Entity, volunteer2, shiftEntity, participationDto2)
+        createParticipation(enrollment2Entity, shiftEntity, participationDto2)
         firstParticipation = participationRepository.findAll().get(0)
         secondParticipation = participationRepository.findAll().get(1)
 
