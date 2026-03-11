@@ -265,6 +265,26 @@ class CreateParticipationMethodTest extends SpockTest {
         result.shift == shift
     }
 
+    def "create participation and violate enrollment contains shift invariant"() {
+        given:
+        def otherShift = Mock(Shift)
+        enrollment.getShifts() >> [otherShift]
+        shift.getActivity() >> activity
+        activity.getShifts() >> [shift]
+        shift.getParticipations() >> [otherParticipation]
+        activity.getApplicationDeadline() >> TWO_DAYS_AGO
+        activity.getEndingDate() >> ONE_DAY_AGO
+        otherParticipation.getVolunteer() >> otherVolunteer
+        shift.getParticipantsLimit() >> 3
+
+        when:
+        new Participation(enrollment, volunteer, shift, participationDto)
+
+        then:
+        def error = thrown(HEException)
+        error.getErrorMessage() == ErrorMessage.PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT
+    }
+
     @TestConfiguration
     static class LocalBeanConfiguration extends BeanConfiguration {}
 }

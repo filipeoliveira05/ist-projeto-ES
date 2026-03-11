@@ -12,6 +12,7 @@ import jakarta.persistence.OneToOne;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.activity.domain.Activity;
 import pt.ulisboa.tecnico.socialsoftware.humanaethica.enrollment.domain.Enrollment;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_ACCEPTANCE_BEFORE_DEADLINE;
+import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_IS_FULL;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_RATING_BEFORE_END;
 import static pt.ulisboa.tecnico.socialsoftware.humanaethica.exceptions.ErrorMessage.PARTICIPATION_RATING_BETWEEN_ONE_AND_FIVE;
@@ -162,6 +163,7 @@ public class Participation {
         ratingAfterEnd();
         ratingBetweenOneAndFive();
         reviewSizeIsCorrect();
+        enrollmentContainsShift();
     }
 
     private void participateOnce() {
@@ -176,6 +178,12 @@ public class Participation {
     private void numberOfParticipantsLessOrEqualLimit() {
         if (this.shift.getParticipations().size() > this.shift.getParticipantsLimit()) {
             throw new HEException(PARTICIPATION_IS_FULL);
+        }
+    }
+
+    private void enrollmentContainsShift() {
+        if (!this.enrollment.getShifts().contains(this.shift)) {
+            throw new HEException(PARTICIPATION_ENROLLMENT_DOES_NOT_CONTAIN_SHIFT);
         }
     }
 
