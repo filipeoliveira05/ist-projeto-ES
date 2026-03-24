@@ -26,9 +26,25 @@
             data-cy="getActivities"
             >Activities</v-btn
           >
+          <v-btn
+            color="primary"
+            dark
+            @click="newShift"
+            data-cy="newShift"
+            class="ml-2"
+            >New Shift</v-btn
+          >
         </v-card-title>
       </template>
     </v-data-table>
+    <shift-dialog
+      v-if="currentShift && editShiftDialog"
+      v-model="editShiftDialog"
+      :shift="currentShift"
+      :activity="activity"
+      v-on:save-shift="onSaveShift"
+      v-on:close-shift-dialog="onCloseShiftDialog"
+    />
   </v-card>
 </template>
 
@@ -37,12 +53,20 @@ import { Component, Vue } from 'vue-property-decorator';
 import RemoteServices from '@/services/RemoteServices';
 import Activity from '@/models/activity/Activity';
 import Shift from '@/models/shift/Shift';
+import ShiftDialog from '@/views/member/ShiftDialog.vue';
 
-@Component
+@Component({
+  components: {
+    'shift-dialog': ShiftDialog,
+  },
+})
 export default class InstitutionActivityShiftsView extends Vue {
   activity!: Activity;
   shifts: Shift[] = [];
   search: string = '';
+
+  currentShift: Shift | null = null;
+  editShiftDialog: boolean = false;
 
   headers: object = [
     {
@@ -88,6 +112,22 @@ export default class InstitutionActivityShiftsView extends Vue {
 
   getActivities() {
     this.$router.push({ name: 'institution-activities' });
+  }
+
+  newShift() {
+    this.currentShift = new Shift();
+    this.editShiftDialog = true;
+  }
+
+  onSaveShift(shift: Shift) {
+    this.shifts.unshift(shift);
+    this.currentShift = null;
+    this.editShiftDialog = false;
+  }
+
+  onCloseShiftDialog() {
+    this.currentShift = null;
+    this.editShiftDialog = false;
   }
 }
 </script>
