@@ -10,3 +10,8 @@ data/access.log
 data/error.log
 
 .vscode/settings.json
+
+plan-backend.md
+plan-frontend.md
+enunciado-frontend.md
+tree-frontend.md
