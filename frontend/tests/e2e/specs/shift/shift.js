@@ -1,0 +1,78 @@
+describe('Shift', () => {
+  beforeEach(() => {
+    cy.deleteAllButArs();
+    cy.createDemoEntities();
+    cy.createDatabaseInfoForShifts();
+  });
+
+  afterEach(() => {
+    cy.deleteAllButArs();
+  });
+
+  it('create shift', () => {
+    const LOCATION = 'A valid location with at least twenty characters';
+    const PARTICIPANTS_LIMIT = '3';
+
+    cy.intercept('POST', '/activities/1/shift').as('createShift');
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/1/shifts').as('getShifts');
+
+    // member login
+    cy.demoMemberLogin();
+
+    // navigate to activities
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+
+    // click manage shifts for first activity
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .should('have.length', 1)
+      .eq(0)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // click new shift
+    cy.get('[data-cy="newShift"]').click();
+
+    // fill location
+    cy.get('[data-cy="locationInput"]').type(LOCATION);
+    // fill participants limit
+    cy.get('[data-cy="participantsLimitInput"]').type(PARTICIPANTS_LIMIT);
+
+    // select start time (click first day in calendar)
+    cy.get('#startTimeInput-input').click();
+    cy.get('#startTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(0)
+      .click({ force: true });
+
+    // select end time (click second day in calendar)
+    cy.get('#endTimeInput-input').click();
+    cy.get('#endTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(1)
+      .click({ force: true });
+
+    // save
+    cy.get('[data-cy="saveShift"]').click();
+    cy.wait('@createShift');
+
+    // verify shift appears in table with 4 columns
+    cy.get('[data-cy="activityShiftsTable"] tbody tr')
+      .should('have.length', 1)
+      .eq(0)
+      .children()
+      .should('have.length', 4);
+
+    // verify location (column 0)
+    cy.get('[data-cy="activityShiftsTable"] tbody tr')
+      .eq(0).children().eq(0).should('contain', LOCATION);
+
+    // verify participants limit (column 3)
+    cy.get('[data-cy="activityShiftsTable"] tbody tr')
+      .eq(0).children().eq(3).should('contain', PARTICIPANTS_LIMIT);
+
+    cy.logout();
+  });
+});
