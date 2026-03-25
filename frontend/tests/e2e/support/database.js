@@ -379,6 +379,13 @@ Cypress.Commands.add('createDatabaseInfoForShiftsPastActivity', () => {
   })
 });
 
+Cypress.Commands.add('createDatabaseInfoForShiftsSuspended', () => {
+  cy.task('queryDatabase', {
+    query: "UPDATE activity SET state = 'SUSPENDED' WHERE id = 1",
+    credentials: credentials,
+  })
+});
+
 function generateAuthUserTuple(id, authType, username, userId) {
   return "VALUES ('"
     + authType + "', '"
