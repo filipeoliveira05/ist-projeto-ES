@@ -23,6 +23,9 @@
           >
         </v-card-title>
       </template>
+      <template v-slot:[`item.shiftsCapacity`]="{ item }">
+        {{ getShiftsCapacity(item) }}
+      </template>
       <template v-slot:[`item.themes`]="{ item }">
         <v-chip v-for="theme in item.themes" v-bind:key="theme.id">
           {{ theme.completeName }}
@@ -162,6 +165,12 @@ export default class InstitutionActivitiesView extends Vue {
       width: '5%',
     },
     {
+      text: 'Shifts Capacity',
+      value: 'shiftsCapacity',
+      align: 'left',
+      width: '5%',
+    },
+    {
       text: 'Themes',
       value: 'themes',
       align: 'left',
@@ -277,6 +286,14 @@ export default class InstitutionActivitiesView extends Vue {
   async manageShifts(activity: Activity) {
     await this.$store.dispatch('setActivity', activity);
     await this.$router.push({ name: 'activity-shifts' });
+  }
+
+  getShiftsCapacity(activity: Activity): string {
+    const totalShiftCapacity = activity.shifts.reduce(
+      (sum, shift) => sum + shift.participantsLimit,
+      0,
+    );
+    return `${totalShiftCapacity}/${activity.participantsNumberLimit}`;
   }
 }
 </script>

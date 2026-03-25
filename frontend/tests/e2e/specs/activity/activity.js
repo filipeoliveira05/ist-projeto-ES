@@ -7,7 +7,7 @@ describe('Activity', () => {
   afterEach(() => {
     cy.deleteAllButArs();
   });
-  
+
   it('create activities', () => {
     const NAME = 'Elderly Assistance';
     const REGION = 'Lisbon';
@@ -46,17 +46,17 @@ describe('Activity', () => {
     cy.get('#applicationDeadlineInput-wrapper.date-time-picker')
       .find('.datepicker-day-text')
       .eq(0)
-      .click({force: true});
+      .click({ force: true });
     cy.get('#startingDateInput-input').click();
     cy.get('#startingDateInput-wrapper.date-time-picker')
       .find('.datepicker-day-text')
       .eq(1)
-      .click({force: true});
+      .click({ force: true });
     cy.get('#endingDateInput-input').click();
     cy.get('#endingDateInput-wrapper.date-time-picker')
       .find('.datepicker-day-text')
       .eq(2)
-      .click({force: true});
+      .click({ force: true });
 
     // save
     cy.get('[data-cy="saveActivity"]').click()
@@ -67,7 +67,7 @@ describe('Activity', () => {
       .should('have.length', 1)
       .eq(0)
       .children()
-      .should('have.length', 13)
+      .should('have.length', 14)
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
       .eq(0).children().eq(0).should('contain', NAME)
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
@@ -75,7 +75,9 @@ describe('Activity', () => {
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
       .eq(0).children().eq(2).should('contain', NUMBER)
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
-      .eq(0).children().eq(6).should('contain', DESCRIPTION);
+      .eq(0).children().eq(5).should('contain', '0/' + NUMBER)
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .eq(0).children().eq(7).should('contain', DESCRIPTION);
     cy.logout();
 
     cy.demoVolunteerLogin();
