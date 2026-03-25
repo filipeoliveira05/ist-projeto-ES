@@ -75,4 +75,49 @@ describe('Shift', () => {
 
     cy.logout();
   });
+
+  it('location validation disables save button', () => {
+    const SHORT_LOCATION = 'Short location 1234'; // 19 chars — below minimum
+    const VALID_LOCATION = 'Short location 12345'; // 20 chars — exactly minimum
+    const PARTICIPANTS_LIMIT = '3';
+
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/1/shifts').as('getShifts');
+
+    // member login and navigate
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .eq(0)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // open new shift dialog
+    cy.get('[data-cy="newShift"]').click();
+
+    // fill all fields except location with valid values
+    cy.get('[data-cy="participantsLimitInput"]').type(PARTICIPANTS_LIMIT);
+    cy.get('#startTimeInput-input').click();
+    cy.get('#startTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(0)
+      .click({ force: true });
+    cy.get('#endTimeInput-input').click();
+    cy.get('#endTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(1)
+      .click({ force: true });
+
+    // type short location (19 chars) — save button should be disabled
+    cy.get('[data-cy="locationInput"]').type(SHORT_LOCATION);
+    cy.get('[data-cy="saveShift"]').should('be.disabled');
+
+    // clear and type valid location (20 chars) — save button should be enabled
+    cy.get('[data-cy="locationInput"]').clear().type(VALID_LOCATION);
+    cy.get('[data-cy="saveShift"]').should('not.be.disabled');
+
+    cy.logout();
+  });
 });

@@ -58,6 +58,7 @@
           variant="text"
           @click="saveShift"
           data-cy="saveShift"
+          :disabled="!canSave"
         >
           Save
         </v-btn>
@@ -86,6 +87,17 @@ export default class ShiftDialog extends Vue {
 
   async created() {
     this.editShift = new Shift(this.shift);
+  }
+
+  get canSave(): boolean {
+    return (
+      !!this.editShift.location &&
+      this.editShift.location.length >= 20 &&
+      this.editShift.location.length <= 200 &&
+      !!this.editShift.participantsLimit &&
+      !!this.editShift.startTime &&
+      !!this.editShift.endTime
+    );
   }
 
   async saveShift() {
