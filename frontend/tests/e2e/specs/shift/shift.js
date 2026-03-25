@@ -222,4 +222,29 @@ describe('Shift', () => {
 
     cy.logout();
   });
+
+  it('new shift button disabled if activity not approved', () => {
+    // update Activity 1 to SUSPENDED (beforeEach already created it as APPROVED)
+    cy.createDatabaseInfoForShiftsSuspended();
+
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/1/shifts').as('getShifts');
+
+    // member login and navigate
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+
+    // click manage shifts for the suspended activity
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .eq(0)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // verify new shift button is disabled
+    cy.get('[data-cy="newShift"]').should('be.disabled');
+
+    cy.logout();
+  });
 });
