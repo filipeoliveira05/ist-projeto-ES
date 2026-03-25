@@ -371,6 +371,14 @@ Cypress.Commands.add('createDatabaseInfoForShifts', () => {
   })
 });
 
+Cypress.Commands.add('createDatabaseInfoForShiftsPastActivity', () => {
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(2, "A2", "Past activity for shifts",
+      dayBeforeYesterday.toISOString(), dayBeforeYesterday.toISOString(), yesterday.toISOString(), 5, 1),
+    credentials: credentials,
+  })
+});
+
 function generateAuthUserTuple(id, authType, username, userId) {
   return "VALUES ('"
     + authType + "', '"
