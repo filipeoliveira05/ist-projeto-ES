@@ -32,6 +32,7 @@
             @click="newShift"
             data-cy="newShift"
             class="ml-2"
+            :disabled="activity.state !== 'APPROVED'"
             >New Shift</v-btn
           >
         </v-card-title>
