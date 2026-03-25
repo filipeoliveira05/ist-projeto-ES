@@ -168,4 +168,58 @@ describe('Shift', () => {
 
     cy.logout();
   });
+
+  it('error when shift dates outside activity period', () => {
+    const LOCATION = 'A valid location with at least twenty characters';
+    const PARTICIPANTS_LIMIT = '3';
+
+    // create past activity A2 (dayBeforeYesterday → yesterday)
+    cy.createDatabaseInfoForShiftsPastActivity();
+
+    cy.intercept('POST', '/activities/2/shift').as('createShift');
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/2/shifts').as('getShifts');
+
+    // member login and navigate
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+
+    // click manage shifts for second activity (A2 — past activity)
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .should('have.length', 2)
+      .eq(1)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // open new shift dialog
+    cy.get('[data-cy="newShift"]').click();
+
+    // fill valid fields
+    cy.get('[data-cy="locationInput"]').type(LOCATION);
+    cy.get('[data-cy="participantsLimitInput"]').type(PARTICIPANTS_LIMIT);
+
+    // select start time (pick a day in the calendar — current month, outside past activity period)
+    cy.get('#startTimeInput-input').click();
+    cy.get('#startTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(0)
+      .click({ force: true });
+
+    // select end time (pick next day in the calendar)
+    cy.get('#endTimeInput-input').click();
+    cy.get('#endTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(1)
+      .click({ force: true });
+
+    // save - should fail because dates are outside activity period
+    cy.get('[data-cy="saveShift"]').click();
+
+    // verify error alert appears
+    cy.get('.v-alert').should('be.visible');
+
+    cy.logout();
+  });
 });
