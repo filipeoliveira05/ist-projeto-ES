@@ -223,6 +223,61 @@ describe('Shift', () => {
     cy.logout();
   });
 
+  it('error when total shift participants exceeds activity limit', () => {
+    const LOCATION = 'A valid location with at least twenty characters';
+    const PARTICIPANTS_LIMIT = '2'; // total would be 2 + 2 = 4 > activity limit of 3
+
+    // create Activity 2 with limit=3 and existing shift with limit=2
+    cy.createDatabaseInfoForShiftsExceedLimit();
+
+    cy.intercept('POST', '/activities/2/shift').as('createShift');
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/2/shifts').as('getShifts');
+
+    // member login and navigate
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+
+    // now there are 2 activities: A1 (row 0, limit=5), A2 (row 1, limit=3)
+    // click manage shifts for A2
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .should('have.length', 2)
+      .eq(1)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // verify the pre-existing shift is in the table
+    cy.get('[data-cy="activityShiftsTable"] tbody tr')
+      .should('have.length', 1);
+
+    // open new shift dialog
+    cy.get('[data-cy="newShift"]').click();
+
+    // fill fields
+    cy.get('[data-cy="locationInput"]').type(LOCATION);
+    cy.get('[data-cy="participantsLimitInput"]').type(PARTICIPANTS_LIMIT);
+    cy.get('#startTimeInput-input').click();
+    cy.get('#startTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(0)
+      .click({ force: true });
+    cy.get('#endTimeInput-input').click();
+    cy.get('#endTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(1)
+      .click({ force: true });
+
+    // save - should fail (total 2+2=4 > activity limit 3)
+    cy.get('[data-cy="saveShift"]').click();
+
+    // verify error alert appears
+    cy.get('.v-alert').should('be.visible');
+
+    cy.logout();
+  });
+
   it('new shift button disabled if activity not approved', () => {
     // update Activity 1 to SUSPENDED (beforeEach already created it as APPROVED)
     cy.createDatabaseInfoForShiftsSuspended();
