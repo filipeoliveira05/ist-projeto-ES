@@ -27,6 +27,10 @@ const yesterday = new Date(now);
 yesterday.setDate(now.getDate() - 1);
 const dayBeforeYesterday = new Date(now);
 dayBeforeYesterday.setDate(now.getDate() - 2);
+const twoMonthsAgo = new Date(now);
+twoMonthsAgo.setMonth(now.getMonth() - 2);
+const twoMonthsFromNow = new Date(now);
+twoMonthsFromNow.setMonth(now.getMonth() + 2);
 
 Cypress.Commands.add('deleteAllButArs', () => {
   cy.task('queryDatabase', {
@@ -355,6 +359,14 @@ Cypress.Commands.add('createDatabaseInfoForAssessments', () => {
 Cypress.Commands.add('createDatabaseInfoForVolunteerAssessments', () => {
   cy.task('queryDatabase', {
     query: "INSERT INTO " + ASSESSMENT_COLUMNS + generateAssessmentTuple(1, "Muito bom!", 2, 3),
+    credentials: credentials,
+  })
+});
+
+Cypress.Commands.add('createDatabaseInfoForShifts', () => {
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(1, "A1", "Approved activity for shifts",
+      tomorrow.toISOString(), twoMonthsAgo.toISOString(), twoMonthsFromNow.toISOString(), 5, 1),
     credentials: credentials,
   })
 });
