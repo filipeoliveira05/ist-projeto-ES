@@ -379,6 +379,18 @@ Cypress.Commands.add('createDatabaseInfoForShiftsPastActivity', () => {
   })
 });
 
+Cypress.Commands.add('createDatabaseInfoForShiftsExceedLimit', () => {
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(2, "A2", "Activity with tight limit",
+      tomorrow.toISOString(), twoMonthsAgo.toISOString(), twoMonthsFromNow.toISOString(), 3, 1),
+    credentials: credentials,
+  })
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(1, twoMonthsFromNow.toISOString(), tomorrow.toISOString(), 2, 2),
+    credentials: credentials,
+  })
+});
+
 Cypress.Commands.add('createDatabaseInfoForShiftsSuspended', () => {
   cy.task('queryDatabase', {
     query: "UPDATE activity SET state = 'SUSPENDED' WHERE id = 1",
