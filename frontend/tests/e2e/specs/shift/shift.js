@@ -120,4 +120,52 @@ describe('Shift', () => {
 
     cy.logout();
   });
+
+  it('error when start time is after end time', () => {
+    const LOCATION = 'A valid location with at least twenty characters';
+    const PARTICIPANTS_LIMIT = '3';
+
+    cy.intercept('POST', '/activities/1/shift').as('createShift');
+    cy.intercept('GET', '/users/*/getInstitution').as('getInstitution');
+    cy.intercept('GET', '/activities/1/shifts').as('getShifts');
+
+    // member login and navigate
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+    cy.wait('@getInstitution');
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .eq(0)
+      .find('[data-cy="manageShifts"]').click();
+    cy.wait('@getShifts');
+
+    // open new shift dialog
+    cy.get('[data-cy="newShift"]').click();
+
+    // fill valid fields
+    cy.get('[data-cy="locationInput"]').type(LOCATION);
+    cy.get('[data-cy="participantsLimitInput"]').type(PARTICIPANTS_LIMIT);
+
+    // select start time with LATER date (.eq(5) — ~6th day in calendar)
+    cy.get('#startTimeInput-input').click();
+    cy.get('#startTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(5)
+      .click({ force: true });
+
+    // select end time with EARLIER date (.eq(0) — ~1st day in calendar)
+    cy.get('#endTimeInput-input').click();
+    cy.get('#endTimeInput-wrapper.date-time-picker')
+      .find('.datepicker-day-text')
+      .eq(0)
+      .click({ force: true });
+
+    // save - should fail
+    cy.get('[data-cy="saveShift"]').click();
+
+    // verify error alert appears (ErrorMessage.vue renders v-alert in v-dialog)
+    cy.get('.v-alert').should('be.visible');
+
+    cy.logout();
+  });
 });
