@@ -19,9 +19,7 @@
             <v-col cols="12" sm="6" md="4">
               <v-text-field
                 label="*Participants Limit"
-                :rules="[
-                  (v) => !!v || 'Participants limit is required',
-                ]"
+                :rules="[(v) => !!v || 'Participants limit is required']"
                 required
                 v-model="editShift.participantsLimit"
                 data-cy="participantsLimitInput"
@@ -109,5 +107,7 @@ export default class ShiftDialog extends Vue {
 <style scoped lang="scss">
 .shift-card-text {
   min-height: 400px;
+  transform: scale(0.92);
+  transform-origin: top left;
 }
 </style>
