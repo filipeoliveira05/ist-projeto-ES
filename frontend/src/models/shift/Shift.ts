@@ -23,4 +23,10 @@ export default class Shift {
       this.activityId = jsonObj.activityId;
     }
   }
+
+  get shiftLabel(): string {
+    const start = this.formattedStartTime || this.startTime || '';
+    const end = this.formattedEndTime || this.endTime || '';
+    return `${this.location} — ${start} to ${end}`;
+  }
 }

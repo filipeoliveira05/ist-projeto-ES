@@ -9,7 +9,7 @@ describe('Enrollment', () => {
     cy.deleteAllButArs()
   });
 
-  it.skip('create enrollment', () => {
+  it('create enrollment', () => {
     const MOTIVATION = 'I am very keen to help other people.';
 
     cy.intercept('POST', '/enrollments').as('enroll');
@@ -24,7 +24,7 @@ describe('Enrollment', () => {
       .should('have.length', 3)
       .eq(0)
       .children()
-      .should('have.length', 13)
+      .should('have.length', 14)
       .eq(3)
       .should('contain', 0)
     cy.logout();
@@ -36,6 +36,11 @@ describe('Enrollment', () => {
       .eq(0)
       .find('[data-cy="applyButton"]').click();
     cy.get('[data-cy="motivationInput"]').type(MOTIVATION);
+    // Select 2 of 3 shifts (shift 1 and shift 10 — non-overlapping)
+    cy.get('[data-cy="shiftSelect"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').eq(0).click();
+    cy.get('.v-menu__content .v-list-item').eq(2).click();
+    cy.get('body').type('{esc}');
     cy.get('[data-cy="saveEnrollment"]').click()
     cy.wait('@enroll')
     cy.logout()
