@@ -13,6 +13,16 @@
       <v-card-text>
         <v-form ref="form" lazy-validation>
           <v-row>
+            <v-col v-if="editParticipation.id === null" cols="12">
+              <v-select
+                :items="availableShifts"
+                item-text="shiftLabel"
+                item-value="id"
+                v-model="selectedShiftId"
+                label="Select Shift"
+                data-cy="shiftSelectParticipation"
+              ></v-select>
+            </v-col>
             <v-col cols="12" class="d-flex align-center">
               <v-text-field
                 label="Rating"
@@ -45,7 +55,7 @@
           Close
         </v-btn>
         <v-btn
-          v-if="isReviewValid && isRatingValid"
+          v-if="canSave"
           color="primary"
           dark
           variant="text"
@@ -63,6 +73,8 @@ import { Vue, Component, Prop, Model } from 'vue-property-decorator';
 import RemoteServices from '@/services/RemoteServices';
 import { ISOtoString } from '@/services/ConvertDateService';
 import Participation from '@/models/participation/Participation';
+import Enrollment from '@/models/enrollment/Enrollment';
+import Shift from '@/models/shift/Shift';
 
 @Component({
   methods: { ISOtoString },
@@ -71,14 +83,35 @@ export default class ParticipationSelectionDialog extends Vue {
   @Model('dialog', Boolean) dialog!: boolean;
   @Prop({ type: Participation, required: true })
   readonly participation!: Participation;
+  @Prop({ required: false })
+  readonly enrollment!: Enrollment;
 
   participations: Participation[] = [];
   editParticipation: Participation = new Participation();
+  availableShifts: Shift[] = [];
+  selectedShiftId: number | null = null;
 
   async created() {
     this.editParticipation = new Participation(this.participation);
     this.participations = await RemoteServices.getActivityParticipations(
       this.editParticipation.activityId,
+    );
+    if (this.editParticipation.id === null && this.enrollment) {
+      const allShifts = await RemoteServices.getShiftsByActivity(
+        this.enrollment.activityId!,
+      );
+      this.availableShifts = allShifts.filter((s: Shift) =>
+        this.enrollment.shiftIds.includes(s.id!),
+      );
+    }
+  }
+
+  get canSave(): boolean {
+    if (this.editParticipation.id !== null) {
+      return this.isReviewValid && this.isRatingValid;
+    }
+    return (
+      this.isReviewValid && this.isRatingValid && this.selectedShiftId !== null
     );
   }
 
@@ -115,7 +148,8 @@ export default class ParticipationSelectionDialog extends Vue {
                 this.editParticipation,
               )
             : await RemoteServices.createParticipation(
-                this.editParticipation.activityId!,
+                this.selectedShiftId!,
+                this.enrollment.id!,
                 this.editParticipation,
               );
         this.$emit('save-participation', result);

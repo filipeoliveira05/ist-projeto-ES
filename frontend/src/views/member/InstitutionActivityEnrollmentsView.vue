@@ -108,6 +108,7 @@
       v-if="currentParticipation && editParticipationSelectionDialog"
       v-model="editParticipationSelectionDialog"
       :participation="currentParticipation"
+      :enrollment="currentEnrollment"
       v-on:save-participation="onSaveParticipation"
       v-on:close-participation-dialog="onCloseParticipationDialog"
     />
@@ -143,6 +144,7 @@ export default class InstitutionActivityEnrollmentsView extends Vue {
   search: string = '';
 
   currentParticipation: Participation | null = null;
+  currentEnrollment: Enrollment | null = null;
   editParticipationSelectionDialog: boolean = false;
   editParticipationDeletionDialog: boolean = false;
   showVolunteerRatingDialog: boolean = false;
@@ -223,30 +225,13 @@ export default class InstitutionActivityEnrollmentsView extends Vue {
       this.currentParticipation = existingParticipation;
       this.currentParticipation.activityId = activityId;
       this.currentParticipation.volunteerId = volunteerId;
-      this.editParticipationSelectionDialog = true;
-    } else if (this.checkIfActivityHasEnded()) {
+    } else {
       this.currentParticipation = new Participation();
       this.currentParticipation.activityId = activityId;
       this.currentParticipation.volunteerId = volunteerId;
-      this.editParticipationSelectionDialog = true;
-    } else {
-      this.createParticipation(activityId!, volunteerId!);
     }
-  }
-
-  async createParticipation(activityId: number, volunteerId: number) {
-    this.currentParticipation = new Participation();
-    this.currentParticipation.activityId = activityId;
-    this.currentParticipation.volunteerId = volunteerId;
-    await RemoteServices.createParticipation(
-      this.currentParticipation!.activityId!,
-      this.currentParticipation!,
-    );
-    this.currentParticipation = null;
-    this.enrollments = await RemoteServices.getActivityEnrollments(activityId!);
-    this.participations = await RemoteServices.getActivityParticipations(
-      activityId!,
-    );
+    this.currentEnrollment = enrollment;
+    this.editParticipationSelectionDialog = true;
   }
 
   checkIfActivityHasEnded() {
@@ -263,6 +248,7 @@ export default class InstitutionActivityEnrollmentsView extends Vue {
 
   onCloseParticipationDialog() {
     this.currentParticipation = null;
+    this.currentEnrollment = null;
     this.editParticipationSelectionDialog = false;
     this.editParticipationDeletionDialog = false;
     this.showVolunteerRatingDialog = false;
@@ -278,6 +264,7 @@ export default class InstitutionActivityEnrollmentsView extends Vue {
     if (enrollment) enrollment.participating = true;
 
     this.currentParticipation = null;
+    this.currentEnrollment = null;
     this.editParticipationSelectionDialog = false;
   }
 
