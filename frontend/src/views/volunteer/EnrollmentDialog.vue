@@ -91,8 +91,28 @@ export default class EnrollmentDialog extends Vue {
     return (
       !!this.editEnrollment.motivation &&
       this.editEnrollment.motivation.length >= 10 &&
-      this.editEnrollment.shiftIds.length > 0
+      this.editEnrollment.shiftIds.length > 0 &&
+      !this.hasOverlappingShifts
     );
+  }
+
+  get hasOverlappingShifts(): boolean {
+    const selected = this.availableShifts.filter(
+      (s) => s.id !== null && this.editEnrollment.shiftIds.includes(s.id!),
+    );
+    for (let i = 0; i < selected.length; i++) {
+      for (let j = i + 1; j < selected.length; j++) {
+        const a = selected[i];
+        const b = selected[j];
+        if (
+          new Date(a.startTime) < new Date(b.endTime) &&
+          new Date(b.startTime) < new Date(a.endTime)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   async updateEnrollment() {
