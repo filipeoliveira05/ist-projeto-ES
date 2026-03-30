@@ -9,11 +9,11 @@ describe('Participation', () => {
     cy.deleteAllButArs()
   });
 
-  it.skip('create participation', () => {
+  it('create participation', () => {
     const MEMBER_REVIEW_1 = 'The volunteer did a good job';
 
     cy.intercept('GET', '/activities/1/enrollments').as('enrollments');
-    cy.intercept('POST', '/activities/1/participations').as('participation');
+    cy.intercept('POST', '/participations/*/enrollment/*').as('participation');
 
     // member login and check that there are 2 activities with 2 enrollments
     cy.demoMemberLogin()
@@ -50,6 +50,9 @@ describe('Participation', () => {
       .eq(0)
       .find('[data-cy="selectParticipantButton"]')
       .click();
+    // select shift
+    cy.get('[data-cy="shiftSelectParticipation"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').filter(':visible').eq(0).click();
     // write ranking
     cy.get('[data-cy="participantsNumberInput"]').type(3);
     // write review
@@ -74,13 +77,13 @@ describe('Participation', () => {
 
   });
 
-  it.skip('update participation', () => {
+  it('update participation', () => {
     const MEMBER_REVIEW_1 = 'The volunteer did an okay job';
     const MEMBER_REVIEW_2 = 'The volunteer did a good job';
     const VOLUNTEER_REVIEW = 'The activity was well organized';
 
   cy.intercept('GET', '/activities/1/enrollments').as('enrollments');
-  cy.intercept('POST', '/activities/1/participations').as('participation');
+  cy.intercept('POST', '/participations/*/enrollment/*').as('participation');
 
 
     // member login and check that there are 2 activities with 2 enrollments
@@ -118,6 +121,9 @@ describe('Participation', () => {
       .eq(0)
       .find('[data-cy="selectParticipantButton"]')
       .click();
+    // select shift
+    cy.get('[data-cy="shiftSelectParticipation"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').filter(':visible').eq(0).click();
     // write ranking
     cy.get('[data-cy="participantsNumberInput"]').type(3);
     //write review
@@ -272,11 +278,11 @@ describe('Participation', () => {
 
   });
 
-  it.skip('delete participation', () => {
+  it('delete participation', () => {
     const MEMBER_REVIEW_1 = 'The volunteer did an okay job';
 
     cy.intercept('GET', '/activities/1/enrollments').as('enrollments');
-    cy.intercept('POST', '/activities/1/participations').as('participation');
+    cy.intercept('POST', '/participations/*/enrollment/*').as('participation');
 
     // member login and check that there are 2 activities with 2 enrollments
     cy.demoMemberLogin()
@@ -314,6 +320,9 @@ describe('Participation', () => {
       .find('[data-cy="selectParticipantButton"]')
       .click();
 
+    // select shift
+    cy.get('[data-cy="shiftSelectParticipation"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').filter(':visible').eq(0).click();
     // write ranking
     cy.get('[data-cy="participantsNumberInput"]').type(3);
     // write review
