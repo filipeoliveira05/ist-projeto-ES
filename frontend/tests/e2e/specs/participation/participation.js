@@ -82,8 +82,8 @@ describe('Participation', () => {
     const MEMBER_REVIEW_2 = 'The volunteer did a good job';
     const VOLUNTEER_REVIEW = 'The activity was well organized';
 
-  cy.intercept('GET', '/activities/1/enrollments').as('enrollments');
-  cy.intercept('POST', '/participations/*/enrollment/*').as('participation');
+    cy.intercept('GET', '/activities/1/enrollments').as('enrollments');
+    cy.intercept('POST', '/participations/*/enrollment/*').as('participation');
 
 
     // member login and check that there are 2 activities with 2 enrollments
@@ -359,5 +359,39 @@ describe('Participation', () => {
 
   });
 
+  it('cannot create participation when shift is full', () => {
+    // add Activity A3 with full shift
+    cy.createDatabaseInfoForParticipationsFullShift();
+
+    cy.intercept('GET', '/activities/3/enrollments').as('enrollments');
+
+    // member login
+    cy.demoMemberLogin();
+    cy.get('[data-cy="institution"]').click();
+    cy.get('[data-cy="activities"]').click();
+
+    // open enrollments for A3 (should be 3rd activity)
+    cy.get('[data-cy="memberActivitiesTable"] tbody tr')
+      .eq(2)
+      .find('[data-cy="showEnrollments"]').click();
+    cy.wait('@enrollments');
+
+    // enrollment 8 (vol 4) is not participating — click selectParticipant
+    cy.get('[data-cy="activityEnrollmentsTable"] tbody tr')
+      .should('have.length', 2);
+    cy.get('[data-cy="activityEnrollmentsTable"] tbody tr')
+      .find('[data-cy="selectParticipantButton"]')
+      .first()
+      .click();
+
+    // select shift 3 from dropdown (only available shift)
+    cy.get('[data-cy="shiftSelectParticipation"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').filter(':visible').eq(0).click();
+
+    // verify Save button does NOT exist (shift is full)
+    cy.get('[data-cy="createParticipation"]').should('not.exist');
+
+    cy.logout();
+  });
 
 });
