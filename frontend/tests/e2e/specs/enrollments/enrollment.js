@@ -75,14 +75,14 @@ describe('Enrollment', () => {
 
   it('update an enrollment', () => {
     const MOTIVATION2 = 'Motivation Example Two';
-    
+
     // volunteer login and edit an errollment
     cy.demoVolunteerLogin()
     cy.get('[data-cy="volunteerEnrollments"]').click()
     cy.get('[data-cy="volunteerEnrollmentsTable"] tbody tr')
-    .eq(0)
-    .find('[data-cy="updateEnrollmentButton"]').click()
-    
+      .eq(0)
+      .find('[data-cy="updateEnrollmentButton"]').click()
+
     cy.get('[data-cy="motivationInput"]').clear().type(MOTIVATION2);
     cy.get('[data-cy="saveEnrollment"]').click()
     cy.logout();
@@ -97,11 +97,11 @@ describe('Enrollment', () => {
       .find('[data-cy="showEnrollments"]').click()
 
     cy.get('[data-cy="activityEnrollmentsTable"] tbody tr')
-    .eq(0)
-    .children()
-    .eq(1)
-    .should('contain', MOTIVATION2)
-    
+      .eq(0)
+      .children()
+      .eq(1)
+      .should('contain', MOTIVATION2)
+
     cy.logout();
 
   });
@@ -113,28 +113,28 @@ describe('Enrollment', () => {
     cy.demoVolunteerLogin()
     cy.get('[data-cy="volunteerEnrollments"]').click()
     cy.get('[data-cy="volunteerEnrollmentsTable"] tbody tr')
-    .eq(0)
-    .children()
-    .eq(0).should('contain', ACTIVTIY_NAME_ONE);
+      .eq(0)
+      .children()
+      .eq(0).should('contain', ACTIVTIY_NAME_ONE);
 
     cy.get('[data-cy="volunteerEnrollmentsTable"] tbody tr')
-    .eq(0)
-    .find('[data-cy="deleteEnrollmentButton"]').click();
-    
+      .eq(0)
+      .find('[data-cy="deleteEnrollmentButton"]').click();
+
     // check where is the actvity that volunteer delete enrollment and check that we can enroll again
     cy.get('[data-cy="volunteerActivities"]').click();
     cy.get('[data-cy="volunteerActivitiesTable"] tbody tr')
-    .eq(1)
-    .children()
-    .eq(0)
-    .should('contain', ACTIVTIY_NAME_ONE);
+      .eq(1)
+      .children()
+      .eq(0)
+      .should('contain', ACTIVTIY_NAME_ONE);
 
     cy.get('[data-cy="volunteerActivitiesTable"] tbody tr')
-    .eq(1)
-    .children()
-    .eq(10)
-    .find('[data-cy="applyButton"]')
-    .should('exist');
+      .eq(1)
+      .children()
+      .eq(10)
+      .find('[data-cy="applyButton"]')
+      .should('exist');
 
     cy.logout();
 
@@ -146,11 +146,48 @@ describe('Enrollment', () => {
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
       .eq(1)
       .find('[data-cy="showEnrollments"]').click()
-    
+
     cy.get('[data-cy="memberActivitiesTable"] tbody tr')
       .should('have.length', 0)
 
     cy.logout();
-    
+
+  });
+  it('cannot create enrollment with overlapping shifts', () => {
+    const MOTIVATION = 'I am very keen to help other people.';
+
+    cy.intercept('GET', '/activities').as('getActivities');
+
+    // volunteer login
+    cy.demoVolunteerLogin();
+    cy.get('[data-cy="volunteerActivities"]').click();
+
+    // apply for first activity (A1 — has 3 shifts)
+    cy.get('[data-cy="volunteerActivitiesTable"] tbody tr')
+      .eq(0)
+      .find('[data-cy="applyButton"]').click();
+
+    // type valid motivation
+    cy.get('[data-cy="motivationInput"]').type(MOTIVATION);
+
+    // select overlapping shifts: Shift 1 (index 0) + Shift 11 (index 1)
+    cy.get('[data-cy="shiftSelect"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').eq(0).click();
+    cy.get('.v-menu__content .v-list-item').eq(1).click();
+    cy.get('body').type('{esc}');
+
+    // verify save button does NOT exist (canSave=false due to overlap)
+    cy.get('[data-cy="saveEnrollment"]').should('not.exist');
+
+    // deselect Shift 11 (toggle off) and select Shift 10 (index 2) — non-overlapping pair
+    cy.get('[data-cy="shiftSelect"]').parent().click();
+    cy.get('.v-menu__content .v-list-item').eq(1).click({ force: true });  // deselect Shift 11
+    cy.get('.v-menu__content .v-list-item').eq(2).click({ force: true });  // select Shift 10
+    cy.get('body').type('{esc}');
+
+    // verify save button IS now visible (canSave=true)
+    cy.get('[data-cy="saveEnrollment"]').should('exist');
+
+    cy.logout();
   });
 });
