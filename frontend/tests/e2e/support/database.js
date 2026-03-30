@@ -409,6 +409,45 @@ Cypress.Commands.add('createDatabaseInfoForShiftsSuspended', () => {
   })
 });
 
+Cypress.Commands.add('createDatabaseInfoForParticipationsFullShift', () => {
+  // Activity A3: limit=3 (enough at activity level), deadline=dayBeforeYesterday, end=yesterday
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(3, "A3",
+      "Shift full test", dayBeforeYesterday.toISOString(),
+      yesterday.toISOString(), yesterday.toISOString(), 3, 1),
+    credentials: credentials,
+  })
+  // Shift 3: limit=1 (will be full)
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(3,
+      yesterday.toISOString(), yesterday.toISOString(), 1, 3),
+    credentials: credentials,
+  })
+  // Enrollment 7: volunteer 3 (DEMO-VOLUNTEER), shift 3
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ENROLLMENT_COLUMNS + generateEnrollmentTuple(7, 3),
+    credentials: credentials,
+  })
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ENROLLMENT_SHIFTS_COLUMNS + " VALUES (7, 3)",
+    credentials: credentials,
+  })
+  // Enrollment 8: volunteer 4 (DEMO-VOLUNTEER-2), shift 3
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ENROLLMENT_COLUMNS + generateEnrollmentTuple(8, 4),
+    credentials: credentials,
+  })
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + ENROLLMENT_SHIFTS_COLUMNS + " VALUES (8, 3)",
+    credentials: credentials,
+  })
+  // Participation 7: enrollment=7, shift=3 → shift 3 is now FULL (1/1)
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + PARTICIPATION_COLUMNS + generateParticipationTuple(7, 7, 3),
+    credentials: credentials,
+  })
+});
+
 function generateAuthUserTuple(id, authType, username, userId) {
   return "VALUES ('"
     + authType + "', '"

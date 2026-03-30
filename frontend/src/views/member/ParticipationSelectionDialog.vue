@@ -111,8 +111,23 @@ export default class ParticipationSelectionDialog extends Vue {
       return this.isReviewValid && this.isRatingValid;
     }
     return (
-      this.isReviewValid && this.isRatingValid && this.selectedShiftId !== null
+      this.isReviewValid &&
+      this.isRatingValid &&
+      this.selectedShiftId !== null &&
+      !this.isShiftFull
     );
+  }
+
+  get isShiftFull(): boolean {
+    if (!this.selectedShiftId) return false;
+    const shift = this.availableShifts.find(
+      (s) => s.id === this.selectedShiftId,
+    );
+    if (!shift) return false;
+    const participationsInShift = this.participations.filter(
+      (p) => p.shiftId === this.selectedShiftId,
+    ).length;
+    return participationsInShift >= shift.participantsLimit;
   }
 
   get isReviewValid(): boolean {
