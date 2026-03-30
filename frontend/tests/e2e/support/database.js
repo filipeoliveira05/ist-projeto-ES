@@ -100,12 +100,23 @@ Cypress.Commands.add('createDemoEntities', () => {
 
 Cypress.Commands.add('createDatabaseInfoForEnrollments', () => {
   cy.task('queryDatabase', {
-    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(1, "A1", "Enrollment is open", tomorrow.toISOString(), tomorrow.toISOString(),
-      tomorrow.toISOString(), 1, 1),
+    query: "INSERT INTO " + ACTIVITY_COLUMNS + generateActivityTuple(1, "A1", "Enrollment is open", tomorrow.toISOString(), twoMonthsAgo.toISOString(),
+      twoMonthsFromNow.toISOString(), 5, 1),
     credentials: credentials,
   })
+  // Shift 1: dayBeforeYesterday → yesterday (non-overlapping with shift 10)
   cy.task('queryDatabase', {
-    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(1, tomorrow.toISOString(), tomorrow.toISOString(), 1, 1),
+    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(1, yesterday.toISOString(), dayBeforeYesterday.toISOString(), 2, 1),
+    credentials: credentials,
+  })
+  // Shift 10: yesterday → tomorrow (non-overlapping with shift 1)
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(10, tomorrow.toISOString(), yesterday.toISOString(), 2, 1),
+    credentials: credentials,
+  })
+  // Shift 11: dayBeforeYesterday → tomorrow (overlaps with shift 1 AND shift 10)
+  cy.task('queryDatabase', {
+    query: "INSERT INTO " + SHIFT_COLUMNS + generateShiftTuple(11, tomorrow.toISOString(), dayBeforeYesterday.toISOString(), 2, 1),
     credentials: credentials,
   })
   cy.task('queryDatabase', {
