@@ -8,6 +8,7 @@ export default class Enrollment {
   motivation!: string;
   enrollmentDateTime!: string;
   participating: boolean = false;
+  shiftIds: number[] = [];
 
   constructor(jsonObj?: Enrollment) {
     if (jsonObj) {
@@ -18,6 +19,9 @@ export default class Enrollment {
       this.motivation = jsonObj.motivation;
       this.enrollmentDateTime = ISOtoString(jsonObj.enrollmentDateTime);
       this.participating = jsonObj.participating;
+      if (jsonObj.shiftIds) {
+        this.shiftIds = jsonObj.shiftIds;
+      }
     }
   }
 }

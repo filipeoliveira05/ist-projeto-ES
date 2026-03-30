@@ -38,6 +38,7 @@ public class EnrollmentService {
 
         return activity.getShifts().stream()
                 .flatMap(shift -> shift.getEnrollments().stream())
+                .distinct()
                 .sorted(Comparator.comparing(Enrollment::getEnrollmentDateTime))
                 .map(EnrollmentDto::new)
                 .toList();
